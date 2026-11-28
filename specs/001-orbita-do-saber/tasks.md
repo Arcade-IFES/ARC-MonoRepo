@@ -81,7 +81,7 @@ adds code to the numbered section named in the task: 1 banco, 2 ranking, 3 motor
 - [X] T018 [US2] Close the round after the answer hit with a countdown in steps inside `passoBonus()` instead of
   `setTimeout`, so a pause freezes it (FR-031, research R4)
 - [X] T019 [US2] `fecharBonus()` and the `PREMIOS` table: answer bonus and reward cycle (FR-027)
-- [ ] T020 [US2] After a wrong answer or timeout, show "Era <answer>. <explanation>" in the strip for at least 4 s
+- [X] T020 [US2] After a wrong answer or timeout, show "Era <answer>. <explanation>" in the strip for at least 4 s
   before restoring the wave text (FR-024, research R5)
 - [ ] T021 [US2] Draw alternatives on up to two lines inside the asteroid (FR-022, research R6)
 
