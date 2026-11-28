@@ -1459,6 +1459,71 @@ ranking.carregar().then(l=>{
   listaRank = l;
   if(l.length) el("hBest").textContent = l[0].s.toLocaleString("pt-BR");
 });
+/* =====================================================================
+   7. AUTOTESTE
+   Abra index.html#teste (por um servidor local) para conferir a lógica pura.
+   Cada verificação mostra "ok" ou "falhou" na página e no console.
+   ===================================================================== */
+const TESTES = [];
+function teste(nome, fn){ TESTES.push({ nome, fn }); }
+function igual(a, b, msg){ if(JSON.stringify(a) !== JSON.stringify(b)) throw new Error((msg || "") + " esperado " + JSON.stringify(b) + ", veio " + JSON.stringify(a)); }
+
+/* g falso, só com o que marcar() e hud() leem */
+function gFalso(extra = {}){
+  return Object.assign({ pontos:0, vidas:3, onda:1, sequencia:0, multi:1, escudo:false,
+    triplo:0, rapido:0, perf:0, dobro:0, bombas:0, aviso:"", avisoT:0 }, extra);
+}
+function comG(falso, fn){ const real = g; g = falso; try{ fn(); } finally { g = real; } }
+
+teste("fila de perguntas não repete até usar o banco todo", () => {
+  const real = BANCO;
+  BANCO = Array.from({length:30}, (_, i) => ({ q:"p" + i, m: i % 3 ? "a" : "b" }));
+  try{
+    const fila = montarFila();
+    igual(fila.length, 30, "tamanho");
+    igual(new Set(fila.map(p => p.q)).size, 30, "sem repetição");
+  } finally { BANCO = real; }
+});
+
+teste("ciclo de reforços na ordem fixa", () => {
+  igual(PREMIOS.map(p => p.nome), ["ESCUDO", "TIRO TRIPLO POR 2 ONDAS", "CADÊNCIA RÁPIDA POR 2 ONDAS",
+    "NAVE EXTRA", "TIRO PERFURANTE POR 2 ONDAS", "BOMBA · TECLA B", "PONTOS EM DOBRO POR 1 ONDA", "NAVE EXTRA"]);
+});
+
+teste("nave extra não passa de 5 e bomba não passa de 2", () => {
+  const s = gFalso({ vidas:5, bombas:2 });
+  PREMIOS[3].aplicar(s); PREMIOS[5].aplicar(s);
+  igual([s.vidas, s.bombas], [5, 2]);
+});
+
+teste("multiplicador sobe a cada 10 abates e para em x8", () => {
+  comG(gFalso(), () => {
+    for(let i = 0; i < 9; i++) marcar(25);
+    igual(g.multi, 1, "antes do 10º");
+    marcar(25);
+    igual(g.multi, 2, "no 10º");
+    for(let i = 0; i < 200; i++) marcar(25);
+    igual(g.multi, 8, "teto");
+  });
+});
+
+teste("pontos em dobro dobram o multiplicador efetivo", () => {
+  comG(gFalso({ multi:3, dobro:1 }), () => { igual(mult(), 6); marcar(10); igual(g.pontos, 60); });
+});
+
+function rodarTestes(){
+  const caixa = document.createElement("pre");
+  caixa.style.cssText = "position:fixed;inset:10px;z-index:99;overflow:auto;background:#08031a;color:#f3ecff;" +
+    "border:2px solid #3ff0ff;border-radius:10px;padding:14px;font:13px/1.6 monospace;white-space:pre-wrap";
+  let falhas = 0;
+  const linhas = TESTES.map(t => {
+    try{ t.fn(); console.log("ok", t.nome); return "ok      " + t.nome; }
+    catch(e){ falhas++; console.error("falhou", t.nome, e.message); return "falhou  " + t.nome + " — " + e.message; }
+  });
+  caixa.textContent = "AUTOTESTE — " + (TESTES.length - falhas) + " de " + TESTES.length + " ok\n\n" + linhas.join("\n");
+  document.body.appendChild(caixa);
+}
+if(location.hash === "#teste") rodarTestes();
 </script>
 </body>
 </html>
