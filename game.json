@@ -1,0 +1,14 @@
+{
+  "id": "mulheres-que-transformaram-o-mundo",
+  "titulo": "Mulheres que transformaram o mundo",
+  "descricao": "Quiz educativo sobre mulheres revolucionárias, cientistas, artistas, escritoras e lideranças que protagonizaram mudanças históricas.",
+  "autoria": "Órbita do Saber",
+  "idioma": "pt-BR",
+  "arquivoPrincipal": "index.html",
+  "bancoQuestoes": "questoes.json",
+  "capa": "capa.png",
+  "creditos": "CREDITOS.md",
+  "totalQuestoes": 100,
+  "modo": "quiz offline",
+  "versao": "1.0.0"
+}
