@@ -241,23 +241,42 @@
    ===================================================================== */
 let BANCO = [];
 let BANCO_OK = false;
+let BANCO_ERRO = "";
+const MIN_QUESTOES = 20;       // mínimo de questões válidas para liberar o jogo
+
+/* Uma questão vale se tiver enunciado, 4 alternativas, gabarito de 0 a 3,
+   explicação e fonte (contrato em specs/001-orbita-do-saber/contracts/questoes.md). */
+function validarQuestao(p){
+  const texto = v => typeof v === "string" && v.trim() !== "";
+  return !!p && texto(p.pergunta) && Array.isArray(p.alternativas) && p.alternativas.length === 4 &&
+    p.alternativas.every(texto) && Number.isInteger(p.resposta) && p.resposta >= 0 && p.resposta < 4 &&
+    texto(p.explicacao) && texto(p.fonte);
+}
+
+/* Converte o questoes.json para o formato interno e separa as questões inválidas. */
+function prepararBanco(dados){
+  const lista = dados && Array.isArray(dados.questoes) ? dados.questoes : [];
+  const banco = [], descartadas = [];
+  lista.forEach((p, i) => {
+    if(!validarQuestao(p)){ descartadas.push(p && p.id !== undefined ? p.id : "posição " + i); return; }
+    banco.push({ q:p.pergunta, a:p.alternativas, e:p.explicacao, c:p.resposta, f:p.fonte, m:"mulheres" });
+  });
+  return { banco, descartadas };
+}
 
 async function carregarBanco(){
   try{
     const resposta = await fetch("questoes.json", {cache:"no-store"});
     if(!resposta.ok) throw new Error("questoes.json não encontrado");
-    const dados = await resposta.json();
-    BANCO = Array.isArray(dados.questoes) ? dados.questoes.map(p => ({
-      q:p.pergunta,
-      a:p.alternativas,
-      e:p.explicacao,
-      c:p.resposta,
-      m:"mulheres"
-    })) : [];
-    BANCO_OK = BANCO.length === 100 && BANCO.every(p => p.q && p.a?.length === 4 && Number.isInteger(p.c) && p.c >= 0 && p.c < p.a.length && p.e);
+    const { banco, descartadas } = prepararBanco(await resposta.json());
+    if(descartadas.length) console.warn("Questões ignoradas em questoes.json (id):", descartadas.join(", "));
+    BANCO = banco;
+    BANCO_OK = BANCO.length >= MIN_QUESTOES;
+    BANCO_ERRO = BANCO_OK ? "" : "Só " + BANCO.length + " questões válidas em questoes.json — o mínimo é " + MIN_QUESTOES + ".";
   }catch(e){
     BANCO = [];
     BANCO_OK = false;
+    BANCO_ERRO = "Não foi possível carregar questoes.json — abra o jogo por um servidor local.";
   }
   atualizarStatusBanco();
 }
@@ -265,7 +284,7 @@ async function carregarBanco(){
 function atualizarStatusBanco(){
   if(!BANCO_OK){
     el("stripTag").textContent = "ERRO";
-    el("stripText").textContent = "Não foi possível carregar questoes.json — abra o jogo por um servidor local.";
+    el("stripText").textContent = BANCO_ERRO || "Não foi possível carregar questoes.json — abra o jogo por um servidor local.";
     el("btnStart").disabled = true;
     el("btnStart").style.opacity = ".45";
   }else{
@@ -716,13 +735,24 @@ function fecharBonus(ok){
     setTimeout(() => bip(1140, .16, "square", .05), 110);
   } else {
     g.erradas.push({ q:g.quiz.p.q, r:g.quiz.certa, e:g.quiz.p.e });
-    aviso("Era " + g.quiz.certa + " · " + g.quiz.p.e);
     bip(160, .25, "sawtooth", .05);
   }
+  const explicacao = ok ? "" : "Era " + g.quiz.certa + ". " + g.quiz.p.e;
   g.quiz = null;
   estado = "jogo";
   hud();
   novaOnda();
+  if(explicacao) mostrarExplicacao(explicacao);
+}
+
+/* Depois de um erro, a resposta certa e a explicação ficam na faixa (HTML, quebra
+   linha) durante uma intro mais longa; quando o combate começa, volta o texto da onda. */
+const PASSOS_EXPLICACAO = 240; // ~4 s
+function mostrarExplicacao(texto){
+  g.faixaOnda = [el("stripTag").textContent, el("stripText").textContent];
+  faixa("RESPOSTA", texto);
+  aviso("RESPOSTA CERTA NA FAIXA ACIMA");
+  g.t = Math.max(g.t, PASSOS_EXPLICACAO);
 }
 
 async function fim(){
@@ -736,14 +766,16 @@ async function fim(){
 
   const mm = el("nMissed"); mm.innerHTML = "";
   g.erradas.forEach(f=>{
+    /* textContent: um "<" no questoes.json não quebra a revisão */
     const d = document.createElement("div");
-    d.innerHTML = "<em>" + f.q + "</em> <b>" + f.r + "</b> — " + f.e;
+    const em = document.createElement("em"); em.textContent = f.q;
+    const b = document.createElement("b"); b.textContent = f.r;
+    d.append(em, " ", b, " — " + f.e);
     mm.appendChild(d);
   });
 
   listaRank = await ranking.carregar();
-  const corte = listaRank.length >= 10 ? listaRank[9].s : 0;
-  const entra = g.pontos > corte;
+  const entra = entraNoRanking(listaRank, g.pontos);
   el("nameTitle").textContent = entra ? "Você entrou no ranking" : "Fim de jogo";
   el("nameHint").textContent = entra
     ? "Digite suas iniciais para gravar o placar."
@@ -751,6 +783,11 @@ async function fim(){
   el("initials").value = "";
   el("lyName").classList.add("on");
   setTimeout(() => el("initials").focus(), 120);
+}
+
+/* Entra no top 10 quem supera o 10º lugar, ou qualquer placar enquanto houver vaga. */
+function entraNoRanking(lista, pontos){
+  return lista.length < 10 || pontos > lista[9].s;
 }
 
 async function gravarPlacar(){
@@ -889,7 +926,10 @@ function passo(){
   if(estado === "bonus"){ moverNave(); passoBonus(); return; }
   if(g.fase === "intro"){
     if(g.boss) g.boss.y += (g.boss.yAlvo - g.boss.y)*.07;
-    if(--g.t <= 0){ g.fase = "combate"; if(g.boss) g.boss.y = g.boss.yAlvo; }
+    if(--g.t <= 0){
+      g.fase = "combate"; if(g.boss) g.boss.y = g.boss.yAlvo;
+      if(g.faixaOnda){ faixa(g.faixaOnda[0], g.faixaOnda[1]); g.faixaOnda = null; }
+    }
     moverNave(); return;
   }
 
@@ -1199,9 +1239,18 @@ function passoChuva(){
   }
 }
 
+/* Fechamento da prova contado em passos do jogo: com o jogo pausado, passo()
+   não roda e a resposta espera. Devolve true no passo em que a prova deve fechar. */
+const PASSOS_FECHAR = 17;      // ~280 ms para a explosão aparecer
+function contarFechamento(q){
+  if(!(q.fechar > 0)) return false;
+  return --q.fechar === 0;
+}
+
 function passoBonus(){
   const q = g.quiz;
   if(!q) return;
+  if(contarFechamento(q)){ fecharBonus(q.escolha); return; }
   q.tempo--;
   musica.mult = q.tempo < 300 ? 1.5 : 1;             // ritmo acelera nos últimos 5 s
   el("stripBar").style.width = Math.max(0, q.tempo/q.max*100) + "%";
@@ -1226,8 +1275,8 @@ function passoBonus(){
         explodir(r.x, r.y, r.certa ? "#b6ff3d" : "#ff43b0", 30);
         if(!q.resolvido){
           q.resolvido = true;
-          const certo = r.certa;
-          setTimeout(() => fecharBonus(certo), 280);
+          q.escolha = r.certa;
+          q.fechar = PASSOS_FECHAR;
         }
         break;
       }
@@ -1282,6 +1331,35 @@ function desenharMeteoro(m){
   ctx.restore();
 }
 
+/* Alternativa dentro do asteroide: uma linha se couber; senão, duas linhas quebradas
+   no espaço que deixa as duas mais parecidas; a fonte só diminui (até 11 px) se ainda
+   não couber. Devolve { linhas, tamanho }. */
+const LARGURA_ROCHA = 1.75;    // largura útil do texto, em raios do asteroide
+function quebrarEmDuas(txt, medir){
+  const p = txt.split(" ");
+  if(p.length < 2) return [txt];
+  let melhor = null;
+  for(let i = 1; i < p.length; i++){
+    const l = [p.slice(0, i).join(" "), p.slice(i).join(" ")];
+    const w = Math.max(medir(l[0]), medir(l[1]));
+    if(!melhor || w < melhor.w) melhor = { l, w };
+  }
+  return melhor.l;
+}
+function ajustarTexto(txt, largura){
+  ctx.save();
+  let res = null;
+  for(let t = 16; t >= 11; t--){
+    ctx.font = "bold " + t + "px Nunito, sans-serif";
+    const medir = s => ctx.measureText(s).width;
+    const linhas = medir(txt) <= largura ? [txt] : quebrarEmDuas(txt, medir);
+    res = { linhas, tamanho:t, cabe: linhas.every(l => medir(l) <= largura) };
+    if(res.cabe) break;
+  }
+  ctx.restore();
+  return res;
+}
+
 function render(){
   ctx.clearRect(0,0,W,H);
   ctx.save();
@@ -1314,9 +1392,11 @@ function render(){
       }
       ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#f3ecff";
-      ctx.font = "bold 16px Nunito, sans-serif";
+      const ajuste = r.ajuste || (r.ajuste = ajustarTexto(r.txt, r.r*LARGURA_ROCHA));
+      ctx.font = "bold " + ajuste.tamanho + "px Nunito, sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(r.txt, 0, 0, r.r*1.7);
+      const alt = ajuste.tamanho*1.1;
+      ajuste.linhas.forEach((l, i) => ctx.fillText(l, 0, (i - (ajuste.linhas.length - 1)/2)*alt, r.r*1.9));
       ctx.restore();
     });
   } else {
@@ -1459,6 +1539,115 @@ ranking.carregar().then(l=>{
   listaRank = l;
   if(l.length) el("hBest").textContent = l[0].s.toLocaleString("pt-BR");
 });
+/* =====================================================================
+   7. AUTOTESTE
+   Abra index.html#teste (por um servidor local) para conferir a lógica pura.
+   Cada verificação mostra "ok" ou "falhou" na página e no console.
+   ===================================================================== */
+const TESTES = [];
+function teste(nome, fn){ TESTES.push({ nome, fn }); }
+function igual(a, b, msg){ if(JSON.stringify(a) !== JSON.stringify(b)) throw new Error((msg || "") + " esperado " + JSON.stringify(b) + ", veio " + JSON.stringify(a)); }
+
+/* g falso, só com o que marcar() e hud() leem */
+function gFalso(extra = {}){
+  return Object.assign({ pontos:0, vidas:3, onda:1, sequencia:0, multi:1, escudo:false,
+    triplo:0, rapido:0, perf:0, dobro:0, bombas:0, aviso:"", avisoT:0 }, extra);
+}
+function comG(falso, fn){ const real = g; g = falso; try{ fn(); } finally { g = real; } }
+
+teste("fila de perguntas não repete até usar o banco todo", () => {
+  const real = BANCO;
+  BANCO = Array.from({length:30}, (_, i) => ({ q:"p" + i, m: i % 3 ? "a" : "b" }));
+  try{
+    const fila = montarFila();
+    igual(fila.length, 30, "tamanho");
+    igual(new Set(fila.map(p => p.q)).size, 30, "sem repetição");
+  } finally { BANCO = real; }
+});
+
+teste("ciclo de reforços na ordem fixa", () => {
+  igual(PREMIOS.map(p => p.nome), ["ESCUDO", "TIRO TRIPLO POR 2 ONDAS", "CADÊNCIA RÁPIDA POR 2 ONDAS",
+    "NAVE EXTRA", "TIRO PERFURANTE POR 2 ONDAS", "BOMBA · TECLA B", "PONTOS EM DOBRO POR 1 ONDA", "NAVE EXTRA"]);
+});
+
+teste("nave extra não passa de 5 e bomba não passa de 2", () => {
+  const s = gFalso({ vidas:5, bombas:2 });
+  PREMIOS[3].aplicar(s); PREMIOS[5].aplicar(s);
+  igual([s.vidas, s.bombas], [5, 2]);
+});
+
+teste("multiplicador sobe a cada 10 abates e para em x8", () => {
+  comG(gFalso(), () => {
+    for(let i = 0; i < 9; i++) marcar(25);
+    igual(g.multi, 1, "antes do 10º");
+    marcar(25);
+    igual(g.multi, 2, "no 10º");
+    for(let i = 0; i < 200; i++) marcar(25);
+    igual(g.multi, 8, "teto");
+  });
+});
+
+teste("pontos em dobro dobram o multiplicador efetivo", () => {
+  comG(gFalso({ multi:3, dobro:1 }), () => { igual(mult(), 6); marcar(10); igual(g.pontos, 60); });
+});
+
+teste("banco aceita mais de 100 questões e descarta as inválidas", () => {
+  const boa = i => ({ id:i, pergunta:"P" + i, alternativas:["a","b","c","d"], resposta:0, explicacao:"e", fonte:"https://x" });
+  const lista = Array.from({length:101}, (_, i) => boa(i));
+  lista.push(Object.assign(boa(200), { fonte:"" }));
+  lista.push(Object.assign(boa(201), { alternativas:["a","b","c"] }));
+  lista.push(Object.assign(boa(202), { resposta:4 }));
+  const r = prepararBanco({ questoes:lista });
+  igual(r.banco.length, 101, "válidas");
+  igual(r.descartadas, [200, 201, 202], "descartadas");
+  igual(r.banco[0].f, "https://x", "fonte");
+});
+
+teste("questoes.json enviado é válido por inteiro", () => {
+  if(!BANCO_OK) throw new Error("banco não carregou: " + BANCO_ERRO);
+  igual(BANCO.length >= MIN_QUESTOES, true);
+});
+
+teste("prova fecha depois de PASSOS_FECHAR passos, e só com o jogo rodando", () => {
+  const q = { fechar:0 };
+  igual(contarFechamento(q), false, "sem resposta");
+  q.fechar = PASSOS_FECHAR;
+  for(let i = 1; i < PASSOS_FECHAR; i++) igual(contarFechamento(q), false, "passo " + i);
+  igual(contarFechamento(q), true, "último passo");
+  igual(contarFechamento(q), false, "não fecha duas vezes");
+});
+
+teste("alternativas do banco cabem no asteroide em até 2 linhas", () => {
+  const ruins = [];
+  BANCO.forEach(p => p.a.forEach(a => {
+    const r = ajustarTexto(a, 54*LARGURA_ROCHA);
+    if(!r.cabe || r.linhas.length > 2 || r.linhas.join(" ") !== a) ruins.push(a);
+  }));
+  igual(ruins, [], "não cabem");
+  igual(ajustarTexto("Carlota Pereira de Queirós", 54*LARGURA_ROCHA).linhas.length, 2, "nome longo em 2 linhas");
+});
+
+teste("ranking com vaga aceita qualquer placar; cheio exige superar o 10º", () => {
+  const cheio = Array.from({length:10}, (_, i) => ({ s:1000 - i*100 }));
+  igual(entraNoRanking([], 0), true, "vazio");
+  igual(entraNoRanking(cheio.slice(0, 3), 0), true, "3 placares");
+  igual(entraNoRanking(cheio, 100), false, "empate com o 10º");
+  igual(entraNoRanking(cheio, 101), true, "supera o 10º");
+});
+
+function rodarTestes(){
+  const caixa = document.createElement("pre");
+  caixa.style.cssText = "position:fixed;inset:10px;z-index:99;overflow:auto;background:#08031a;color:#f3ecff;" +
+    "border:2px solid #3ff0ff;border-radius:10px;padding:14px;font:13px/1.6 monospace;white-space:pre-wrap";
+  let falhas = 0;
+  const linhas = TESTES.map(t => {
+    try{ t.fn(); console.log("ok", t.nome); return "ok      " + t.nome; }
+    catch(e){ falhas++; console.error("falhou", t.nome, e.message); return "falhou  " + t.nome + " — " + e.message; }
+  });
+  caixa.textContent = "AUTOTESTE — " + (TESTES.length - falhas) + " de " + TESTES.length + " ok\n\n" + linhas.join("\n");
+  document.body.appendChild(caixa);
+}
+if(location.hash === "#teste") carregarBanco().then(rodarTestes);
 </script>
 </body>
 </html>

@@ -72,18 +72,18 @@ adds code to the numbered section named in the task: 1 banco, 2 ranking, 3 motor
 ## Phase 4: User Story 2 - Answer the question round (Priority: P1)
 
 - [X] T013 [US2] `carregarBanco()` in section 1: `fetch` `questoes.json` and map it to `{ q, a, e, c, m }`
-- [ ] T014 [US2] Validate every entry by contracts/questoes.md (four alternatives, `resposta` 0–3, `explicacao`,
+- [X] T014 [US2] Validate every entry by contracts/questoes.md (four alternatives, `resposta` 0–3, `explicacao`,
   `fonte`), skip invalid ones, list skipped `id`s in the console, and require at least 20 valid (FR-041). v1.1.6
   requires exactly 100 and does not check `fonte`
 - [X] T015 [US2] `atualizarStatusBanco()`: "ERRO" or "PRONTO" in the strip and the "INSERIR FICHA" state
 - [X] T016 [US2] `montarFila()` balanced queue without repetition (FR-026)
 - [X] T017 [US2] `abrirBonus()` and `passoBonus()`: four asteroids, statement, 20 s bar, first hit wins (FR-021, FR-023)
-- [ ] T018 [US2] Close the round after the answer hit with a countdown in steps inside `passoBonus()` instead of
+- [X] T018 [US2] Close the round after the answer hit with a countdown in steps inside `passoBonus()` instead of
   `setTimeout`, so a pause freezes it (FR-031, research R4)
 - [X] T019 [US2] `fecharBonus()` and the `PREMIOS` table: answer bonus and reward cycle (FR-027)
-- [ ] T020 [US2] After a wrong answer or timeout, show "Era <answer>. <explanation>" in the strip for at least 4 s
+- [X] T020 [US2] After a wrong answer or timeout, show "Era <answer>. <explanation>" in the strip for at least 4 s
   before restoring the wave text (FR-024, research R5)
-- [ ] T021 [US2] Draw alternatives on up to two lines inside the asteroid (FR-022, research R6)
+- [X] T021 [US2] Draw alternatives on up to two lines inside the asteroid (FR-022, research R6)
 
 **Checkpoint**: quickstart scenario B passes.
 
@@ -125,9 +125,25 @@ adds code to the numbered section named in the task: 1 banco, 2 ranking, 3 motor
 - [X] T038 [P] Show `VERSAO` in the marquee (FR-043)
 - [X] T039 [P] README sections: package, how to play, how it works, bank, ranking, technical details, versions,
   credits
-- [ ] T040 Add a `#teste` self-test of the pure logic in `index.html` (bank validation, queue without repetition,
+- [X] T040 Add a `#teste` self-test of the pure logic in `index.html` (bank validation, queue without repetition,
   reward cycle, multiplier cap, answer bonus not multiplied, ranking cut) that prints "ok" or "falhou" per check
 - [ ] T041 Run quickstart scenarios A to I on desktop and on a phone (quality gate, Principle XI)
+
+---
+
+## Phase 11: Convergence (Caveman review, docs/revisao-ciclo-speckit.md)
+
+**Purpose**: Tasks created by the Tasks and Implement reviews. T040 moved before the fixes; each fix adds its own
+`#teste` check.
+
+- [X] T045 [US5] Use `entraNoRanking(lista, pontos)` in `fim()` so any score enters while the ranking has fewer than
+  ten entries (US5 scenario 3), and build the missed-question list with `textContent` instead of `innerHTML`
+- [X] T046 [P] Align `README.md` with the spec: real `questoes.json` example, 20-question minimum, two-line limit
+  for alternatives (FR-022), answer bonus not multiplied (US3 scenario 7), the explanation in the strip, `#teste`,
+  and a "Para quem desenvolve" section pointing to the Spec Kit files
+- [ ] T047 Sync `game.json` `versao` with `VERSAO` (deferred to the Recreio Arcade integration contract)
+
+**Checkpoint**: `index.html#teste` all "ok"; quickstart scenarios B, E, G, and H pass.
 
 ---
 
