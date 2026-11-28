@@ -241,23 +241,42 @@
    ===================================================================== */
 let BANCO = [];
 let BANCO_OK = false;
+let BANCO_ERRO = "";
+const MIN_QUESTOES = 20;       // mínimo de questões válidas para liberar o jogo
+
+/* Uma questão vale se tiver enunciado, 4 alternativas, gabarito de 0 a 3,
+   explicação e fonte (contrato em specs/001-orbita-do-saber/contracts/questoes.md). */
+function validarQuestao(p){
+  const texto = v => typeof v === "string" && v.trim() !== "";
+  return !!p && texto(p.pergunta) && Array.isArray(p.alternativas) && p.alternativas.length === 4 &&
+    p.alternativas.every(texto) && Number.isInteger(p.resposta) && p.resposta >= 0 && p.resposta < 4 &&
+    texto(p.explicacao) && texto(p.fonte);
+}
+
+/* Converte o questoes.json para o formato interno e separa as questões inválidas. */
+function prepararBanco(dados){
+  const lista = dados && Array.isArray(dados.questoes) ? dados.questoes : [];
+  const banco = [], descartadas = [];
+  lista.forEach((p, i) => {
+    if(!validarQuestao(p)){ descartadas.push(p && p.id !== undefined ? p.id : "posição " + i); return; }
+    banco.push({ q:p.pergunta, a:p.alternativas, e:p.explicacao, c:p.resposta, f:p.fonte, m:"mulheres" });
+  });
+  return { banco, descartadas };
+}
 
 async function carregarBanco(){
   try{
     const resposta = await fetch("questoes.json", {cache:"no-store"});
     if(!resposta.ok) throw new Error("questoes.json não encontrado");
-    const dados = await resposta.json();
-    BANCO = Array.isArray(dados.questoes) ? dados.questoes.map(p => ({
-      q:p.pergunta,
-      a:p.alternativas,
-      e:p.explicacao,
-      c:p.resposta,
-      m:"mulheres"
-    })) : [];
-    BANCO_OK = BANCO.length === 100 && BANCO.every(p => p.q && p.a?.length === 4 && Number.isInteger(p.c) && p.c >= 0 && p.c < p.a.length && p.e);
+    const { banco, descartadas } = prepararBanco(await resposta.json());
+    if(descartadas.length) console.warn("Questões ignoradas em questoes.json (id):", descartadas.join(", "));
+    BANCO = banco;
+    BANCO_OK = BANCO.length >= MIN_QUESTOES;
+    BANCO_ERRO = BANCO_OK ? "" : "Só " + BANCO.length + " questões válidas em questoes.json — o mínimo é " + MIN_QUESTOES + ".";
   }catch(e){
     BANCO = [];
     BANCO_OK = false;
+    BANCO_ERRO = "Não foi possível carregar questoes.json — abra o jogo por um servidor local.";
   }
   atualizarStatusBanco();
 }
@@ -265,7 +284,7 @@ async function carregarBanco(){
 function atualizarStatusBanco(){
   if(!BANCO_OK){
     el("stripTag").textContent = "ERRO";
-    el("stripText").textContent = "Não foi possível carregar questoes.json — abra o jogo por um servidor local.";
+    el("stripText").textContent = BANCO_ERRO || "Não foi possível carregar questoes.json — abra o jogo por um servidor local.";
     el("btnStart").disabled = true;
     el("btnStart").style.opacity = ".45";
   }else{
@@ -1511,6 +1530,23 @@ teste("pontos em dobro dobram o multiplicador efetivo", () => {
   comG(gFalso({ multi:3, dobro:1 }), () => { igual(mult(), 6); marcar(10); igual(g.pontos, 60); });
 });
 
+teste("banco aceita mais de 100 questões e descarta as inválidas", () => {
+  const boa = i => ({ id:i, pergunta:"P" + i, alternativas:["a","b","c","d"], resposta:0, explicacao:"e", fonte:"https://x" });
+  const lista = Array.from({length:101}, (_, i) => boa(i));
+  lista.push(Object.assign(boa(200), { fonte:"" }));
+  lista.push(Object.assign(boa(201), { alternativas:["a","b","c"] }));
+  lista.push(Object.assign(boa(202), { resposta:4 }));
+  const r = prepararBanco({ questoes:lista });
+  igual(r.banco.length, 101, "válidas");
+  igual(r.descartadas, [200, 201, 202], "descartadas");
+  igual(r.banco[0].f, "https://x", "fonte");
+});
+
+teste("questoes.json enviado é válido por inteiro", () => {
+  if(!BANCO_OK) throw new Error("banco não carregou: " + BANCO_ERRO);
+  igual(BANCO.length >= MIN_QUESTOES, true);
+});
+
 function rodarTestes(){
   const caixa = document.createElement("pre");
   caixa.style.cssText = "position:fixed;inset:10px;z-index:99;overflow:auto;background:#08031a;color:#f3ecff;" +
@@ -1523,7 +1559,7 @@ function rodarTestes(){
   caixa.textContent = "AUTOTESTE — " + (TESTES.length - falhas) + " de " + TESTES.length + " ok\n\n" + linhas.join("\n");
   document.body.appendChild(caixa);
 }
-if(location.hash === "#teste") rodarTestes();
+if(location.hash === "#teste") carregarBanco().then(rodarTestes);
 </script>
 </body>
 </html>

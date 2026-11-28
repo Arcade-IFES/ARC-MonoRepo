@@ -72,7 +72,7 @@ adds code to the numbered section named in the task: 1 banco, 2 ranking, 3 motor
 ## Phase 4: User Story 2 - Answer the question round (Priority: P1)
 
 - [X] T013 [US2] `carregarBanco()` in section 1: `fetch` `questoes.json` and map it to `{ q, a, e, c, m }`
-- [ ] T014 [US2] Validate every entry by contracts/questoes.md (four alternatives, `resposta` 0–3, `explicacao`,
+- [X] T014 [US2] Validate every entry by contracts/questoes.md (four alternatives, `resposta` 0–3, `explicacao`,
   `fonte`), skip invalid ones, list skipped `id`s in the console, and require at least 20 valid (FR-041). v1.1.6
   requires exactly 100 and does not check `fonte`
 - [X] T015 [US2] `atualizarStatusBanco()`: "ERRO" or "PRONTO" in the strip and the "INSERIR FICHA" state
@@ -125,7 +125,7 @@ adds code to the numbered section named in the task: 1 banco, 2 ranking, 3 motor
 - [X] T038 [P] Show `VERSAO` in the marquee (FR-043)
 - [X] T039 [P] README sections: package, how to play, how it works, bank, ranking, technical details, versions,
   credits
-- [ ] T040 Add a `#teste` self-test of the pure logic in `index.html` (bank validation, queue without repetition,
+- [X] T040 Add a `#teste` self-test of the pure logic in `index.html` (bank validation, queue without repetition,
   reward cycle, multiplier cap, answer bonus not multiplied, ranking cut) that prints "ok" or "falhou" per check
 - [ ] T041 Run quickstart scenarios A to I on desktop and on a phone (quality gate, Principle XI)
 
