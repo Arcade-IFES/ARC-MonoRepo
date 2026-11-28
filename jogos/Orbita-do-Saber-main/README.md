@@ -60,7 +60,7 @@ O multiplicador é o coração da competitividade. Ele sobe a cada dez abates e 
 - Onda perfeita, sem levar dano: 1.000 extras
 - Resposta certa na prova: 250 × número da onda
 
-Todos esses valores são multiplicados pelo multiplicador ativo.
+As ondas são multiplicadas pelo multiplicador ativo. A resposta certa **não**: saber vale o mesmo para todo mundo, mesmo para quem acabou de perder o multiplicador.
 
 ### A prova
 
@@ -79,7 +79,7 @@ Acertar dá pontos e um reforço, num ciclo fixo que se repete:
 
 O ciclo tem oito passos e a ordem ser fixa é proposital: o aluno aprende a sequência e passa a calcular se vale arriscar um chute quando o próximo prêmio é a nave extra.
 
-Errar **não custa vida**. Você só perde o reforço daquela rodada, e a resposta correta aparece na tela com a explicação. No fim da partida, todas as questões erradas são listadas com a justificativa — é o momento didático do jogo.
+Errar **não custa vida**. Você só perde o reforço daquela rodada, e a resposta correta aparece na faixa acima da tela, com a explicação, por pelo menos 4 segundos antes da próxima onda. No fim da partida, todas as questões erradas são listadas com a justificativa — é o momento didático do jogo.
 
 ### Fases especiais
 
@@ -107,6 +107,7 @@ capa.png               → imagem de capa
 CREDITOS.md            → autoria e fontes
 game.json              → manifesto do jogo
 .github/               → workflow que cria a tag e o Release a cada push na main
+.specify/ specs/ docs/ → Spec Kit: constituição, especificação e documentação do grupo
 ```
 
 A separação é intencional: um professor pode editar o banco sem nunca abrir o código do jogo, e o histórico de versões mostra "adicionadas 40 questões de química" em vez de um diff gigante.
@@ -125,24 +126,29 @@ As questões são embaralhadas durante a partida e aparecem nos campos de astero
 
 ### Como adicionar questões
 
-Abra o `questoes.json` e copie um objeto mantendo os campos `pergunta`, `alternativas`, `resposta`, `explicacao` e `fonte`.
+Abra o `questoes.json` e copie um objeto da lista `questoes`, mantendo todos os campos:
 
-```js
+```json
 {
-  q: "Qual é o valor de log₂ 32?",   // enunciado, pode ser longo
-  a: ["5", "4", "6", "8"],           // a PRIMEIRA é sempre a correta
-  e: "2⁵ = 32, então o logaritmo vale 5.",
-  m: "matematica"                    // matéria, usada no sorteio equilibrado
-},
+  "id": 101,
+  "pergunta": "Qual matemática escreveu o primeiro algoritmo destinado a ser processado por uma máquina?",
+  "alternativas": ["Ada Lovelace", "Marie Curie", "Katherine Johnson", "Grace Hopper"],
+  "resposta": 0,
+  "explicacao": "Ada Lovelace descreveu um método para calcular números de Bernoulli na máquina analítica.",
+  "fonte": "https://www.sciencehistory.org/education/scientific-biographies/ada-lovelace/"
+}
 ```
 
-Três regras:
+Regras:
 
-1. **O campo `resposta` indica o índice da alternativa correta**, começando em zero. O jogo embaralha a ordem na hora de posicionar os asteroides.
-2. **As alternativas precisam ser curtas**, no máximo uns 12 caracteres, porque são escritas dentro dos asteroides. O enunciado pode ser longo à vontade — ele aparece na faixa acima da tela.
-3. **Toda questão deve manter uma explicação e uma fonte**, para que a atividade também seja material de estudo.
+1. **`id` único** e **exatamente 4 alternativas**.
+2. **O campo `resposta` indica o índice da alternativa correta**, começando em zero. O jogo embaralha a ordem na hora de posicionar os asteroides.
+3. **As alternativas precisam caber no asteroide**: o jogo quebra em até duas linhas, então nomes completos de até uns 26 caracteres funcionam. O enunciado aparece na faixa acima da tela e deve ser lido em poucos segundos.
+4. **Toda questão deve ter `explicacao` e `fonte`**, para que a atividade também seja material de estudo.
 
-Se o `questoes.json` estiver faltando, inválido ou incompleto, o jogo avisa na faixa e desabilita o botão de iniciar.
+Questões fora dessas regras são ignoradas (o console do navegador lista os `id`s). O jogo precisa de pelo menos **20 questões válidas** e usa todas as que houver, então dá para adicionar quantas quiser.
+
+Se o `questoes.json` estiver faltando, inválido ou com menos de 20 questões válidas, o jogo avisa na faixa e desabilita o botão de iniciar.
 
 ---
 
@@ -194,6 +200,23 @@ Como o bot commita na `main`, rode `git pull` antes do próximo push. Se a `main
 | v1.0.0 | Primeira versão jogável: combate, provas com 20 questões sobre mulheres, reforços e ranking |
 | v1.1.0 | Trilha sonora chiptune, três novos reforços (tiro perfurante, bomba, pontos em dobro) e fases especiais a cada cinco ondas (chefe e chuva de meteoros) |
 | v1.1.1 em diante | Geradas pelo workflow; a lista completa está na página de Releases |
+
+---
+
+## Testes da lógica
+
+Com o jogo aberto pelo servidor local, acrescente `#teste` ao endereço (`http://localhost:8000/#teste`). A página roda as verificações automáticas das regras (banco de questões, ciclo de reforços, multiplicador, fechamento da prova, alternativas no asteroide e ranking) e mostra "ok" ou "falhou" em cada uma.
+
+---
+
+## Para quem desenvolve
+
+O jogo é documentado com o método Spec Kit, como o Snake:
+
+- `.specify/memory/constitution.md`: a constituição (regras comuns do G4 e regras do Órbita, com os desvios D-1 e D-2);
+- `specs/001-orbita-do-saber/`: especificação, plano, pesquisa, modelo de dados, contratos, quickstart e tarefas;
+- `docs/`: site MkDocs com o Guia Spec-Kit + Caveman do grupo e os exercícios da aula 12 (`mkdocs serve`);
+- `.claude/`, `.github/skills/`, `.gemini/`: os comandos `/speckit-*` para Claude Code, Copilot e Gemini.
 
 ---
 
