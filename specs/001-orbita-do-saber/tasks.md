@@ -78,7 +78,7 @@ adds code to the numbered section named in the task: 1 banco, 2 ranking, 3 motor
 - [X] T015 [US2] `atualizarStatusBanco()`: "ERRO" or "PRONTO" in the strip and the "INSERIR FICHA" state
 - [X] T016 [US2] `montarFila()` balanced queue without repetition (FR-026)
 - [X] T017 [US2] `abrirBonus()` and `passoBonus()`: four asteroids, statement, 20 s bar, first hit wins (FR-021, FR-023)
-- [ ] T018 [US2] Close the round after the answer hit with a countdown in steps inside `passoBonus()` instead of
+- [X] T018 [US2] Close the round after the answer hit with a countdown in steps inside `passoBonus()` instead of
   `setTimeout`, so a pause freezes it (FR-031, research R4)
 - [X] T019 [US2] `fecharBonus()` and the `PREMIOS` table: answer bonus and reward cycle (FR-027)
 - [ ] T020 [US2] After a wrong answer or timeout, show "Era <answer>. <explanation>" in the strip for at least 4 s
