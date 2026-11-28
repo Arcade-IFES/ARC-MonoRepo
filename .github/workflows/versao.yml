@@ -8,6 +8,12 @@ on:
     branches: [main]
     paths-ignore:
       - "**.md"        # documentação não gera versão
+      - ".specify/**"   # Spec Kit e documentação do grupo também não
+      - ".claude/**"
+      - ".gemini/**"
+      - ".github/skills/**"
+      - "docs/**"
+      - "mkdocs.yml"
 
 permissions:
   contents: write
