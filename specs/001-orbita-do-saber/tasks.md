@@ -131,6 +131,22 @@ adds code to the numbered section named in the task: 1 banco, 2 ranking, 3 motor
 
 ---
 
+## Phase 11: Convergence (Caveman review, docs/revisao-ciclo-speckit.md)
+
+**Purpose**: Tasks created by the Tasks and Implement reviews. T040 moved before the fixes; each fix adds its own
+`#teste` check.
+
+- [X] T045 [US5] Use `entraNoRanking(lista, pontos)` in `fim()` so any score enters while the ranking has fewer than
+  ten entries (US5 scenario 3), and build the missed-question list with `textContent` instead of `innerHTML`
+- [X] T046 [P] Align `README.md` with the spec: real `questoes.json` example, 20-question minimum, two-line limit
+  for alternatives (FR-022), answer bonus not multiplied (US3 scenario 7), the explanation in the strip, `#teste`,
+  and a "Para quem desenvolve" section pointing to the Spec Kit files
+- [ ] T047 Sync `game.json` `versao` with `VERSAO` (deferred to the Recreio Arcade integration contract)
+
+**Checkpoint**: `index.html#teste` all "ok"; quickstart scenarios B, E, G, and H pass.
+
+---
+
 ## Dependencies & Execution Order
 
 - Phase 1 → Phase 2 → US1 → US2 (MVP). US3 to US7 depend on US1 and can follow in priority order.

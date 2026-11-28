@@ -766,14 +766,16 @@ async function fim(){
 
   const mm = el("nMissed"); mm.innerHTML = "";
   g.erradas.forEach(f=>{
+    /* textContent: um "<" no questoes.json não quebra a revisão */
     const d = document.createElement("div");
-    d.innerHTML = "<em>" + f.q + "</em> <b>" + f.r + "</b> — " + f.e;
+    const em = document.createElement("em"); em.textContent = f.q;
+    const b = document.createElement("b"); b.textContent = f.r;
+    d.append(em, " ", b, " — " + f.e);
     mm.appendChild(d);
   });
 
   listaRank = await ranking.carregar();
-  const corte = listaRank.length >= 10 ? listaRank[9].s : 0;
-  const entra = g.pontos > corte;
+  const entra = entraNoRanking(listaRank, g.pontos);
   el("nameTitle").textContent = entra ? "Você entrou no ranking" : "Fim de jogo";
   el("nameHint").textContent = entra
     ? "Digite suas iniciais para gravar o placar."
@@ -781,6 +783,11 @@ async function fim(){
   el("initials").value = "";
   el("lyName").classList.add("on");
   setTimeout(() => el("initials").focus(), 120);
+}
+
+/* Entra no top 10 quem supera o 10º lugar, ou qualquer placar enquanto houver vaga. */
+function entraNoRanking(lista, pontos){
+  return lista.length < 10 || pontos > lista[9].s;
 }
 
 async function gravarPlacar(){
@@ -1618,6 +1625,14 @@ teste("alternativas do banco cabem no asteroide em até 2 linhas", () => {
   }));
   igual(ruins, [], "não cabem");
   igual(ajustarTexto("Carlota Pereira de Queirós", 54*LARGURA_ROCHA).linhas.length, 2, "nome longo em 2 linhas");
+});
+
+teste("ranking com vaga aceita qualquer placar; cheio exige superar o 10º", () => {
+  const cheio = Array.from({length:10}, (_, i) => ({ s:1000 - i*100 }));
+  igual(entraNoRanking([], 0), true, "vazio");
+  igual(entraNoRanking(cheio.slice(0, 3), 0), true, "3 placares");
+  igual(entraNoRanking(cheio, 100), false, "empate com o 10º");
+  igual(entraNoRanking(cheio, 101), true, "supera o 10º");
 });
 
 function rodarTestes(){
