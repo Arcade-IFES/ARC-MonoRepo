@@ -1324,6 +1324,35 @@ function desenharMeteoro(m){
   ctx.restore();
 }
 
+/* Alternativa dentro do asteroide: uma linha se couber; senão, duas linhas quebradas
+   no espaço que deixa as duas mais parecidas; a fonte só diminui (até 11 px) se ainda
+   não couber. Devolve { linhas, tamanho }. */
+const LARGURA_ROCHA = 1.75;    // largura útil do texto, em raios do asteroide
+function quebrarEmDuas(txt, medir){
+  const p = txt.split(" ");
+  if(p.length < 2) return [txt];
+  let melhor = null;
+  for(let i = 1; i < p.length; i++){
+    const l = [p.slice(0, i).join(" "), p.slice(i).join(" ")];
+    const w = Math.max(medir(l[0]), medir(l[1]));
+    if(!melhor || w < melhor.w) melhor = { l, w };
+  }
+  return melhor.l;
+}
+function ajustarTexto(txt, largura){
+  ctx.save();
+  let res = null;
+  for(let t = 16; t >= 11; t--){
+    ctx.font = "bold " + t + "px Nunito, sans-serif";
+    const medir = s => ctx.measureText(s).width;
+    const linhas = medir(txt) <= largura ? [txt] : quebrarEmDuas(txt, medir);
+    res = { linhas, tamanho:t, cabe: linhas.every(l => medir(l) <= largura) };
+    if(res.cabe) break;
+  }
+  ctx.restore();
+  return res;
+}
+
 function render(){
   ctx.clearRect(0,0,W,H);
   ctx.save();
@@ -1356,9 +1385,11 @@ function render(){
       }
       ctx.closePath(); ctx.fill(); ctx.stroke();
       ctx.fillStyle = "#f3ecff";
-      ctx.font = "bold 16px Nunito, sans-serif";
+      const ajuste = r.ajuste || (r.ajuste = ajustarTexto(r.txt, r.r*LARGURA_ROCHA));
+      ctx.font = "bold " + ajuste.tamanho + "px Nunito, sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(r.txt, 0, 0, r.r*1.7);
+      const alt = ajuste.tamanho*1.1;
+      ajuste.linhas.forEach((l, i) => ctx.fillText(l, 0, (i - (ajuste.linhas.length - 1)/2)*alt, r.r*1.9));
       ctx.restore();
     });
   } else {
@@ -1577,6 +1608,16 @@ teste("prova fecha depois de PASSOS_FECHAR passos, e só com o jogo rodando", ()
   for(let i = 1; i < PASSOS_FECHAR; i++) igual(contarFechamento(q), false, "passo " + i);
   igual(contarFechamento(q), true, "último passo");
   igual(contarFechamento(q), false, "não fecha duas vezes");
+});
+
+teste("alternativas do banco cabem no asteroide em até 2 linhas", () => {
+  const ruins = [];
+  BANCO.forEach(p => p.a.forEach(a => {
+    const r = ajustarTexto(a, 54*LARGURA_ROCHA);
+    if(!r.cabe || r.linhas.length > 2 || r.linhas.join(" ") !== a) ruins.push(a);
+  }));
+  igual(ruins, [], "não cabem");
+  igual(ajustarTexto("Carlota Pereira de Queirós", 54*LARGURA_ROCHA).linhas.length, 2, "nome longo em 2 linhas");
 });
 
 function rodarTestes(){
