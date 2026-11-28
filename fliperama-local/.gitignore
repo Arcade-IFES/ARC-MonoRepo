@@ -1,0 +1,45 @@
+# Dependências e build
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+*.local
+
+# Site gerado pelo MkDocs
+/site/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Variáveis de ambiente
+.env
+.env.*
+!.env.example
+
+# Dados gerados em tempo de execução pelo Fliperama Local
+data/
+public/jogos/
+
+# Temporários
+*.tmp
+*.swp
+*.sw?
+*.tar.gz
+
+# Editores e sistema operacional
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+.DS_Store
+Thumbs.db
