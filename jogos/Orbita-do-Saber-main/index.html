@@ -1218,9 +1218,18 @@ function passoChuva(){
   }
 }
 
+/* Fechamento da prova contado em passos do jogo: com o jogo pausado, passo()
+   não roda e a resposta espera. Devolve true no passo em que a prova deve fechar. */
+const PASSOS_FECHAR = 17;      // ~280 ms para a explosão aparecer
+function contarFechamento(q){
+  if(!(q.fechar > 0)) return false;
+  return --q.fechar === 0;
+}
+
 function passoBonus(){
   const q = g.quiz;
   if(!q) return;
+  if(contarFechamento(q)){ fecharBonus(q.escolha); return; }
   q.tempo--;
   musica.mult = q.tempo < 300 ? 1.5 : 1;             // ritmo acelera nos últimos 5 s
   el("stripBar").style.width = Math.max(0, q.tempo/q.max*100) + "%";
@@ -1245,8 +1254,8 @@ function passoBonus(){
         explodir(r.x, r.y, r.certa ? "#b6ff3d" : "#ff43b0", 30);
         if(!q.resolvido){
           q.resolvido = true;
-          const certo = r.certa;
-          setTimeout(() => fecharBonus(certo), 280);
+          q.escolha = r.certa;
+          q.fechar = PASSOS_FECHAR;
         }
         break;
       }
@@ -1545,6 +1554,15 @@ teste("banco aceita mais de 100 questões e descarta as inválidas", () => {
 teste("questoes.json enviado é válido por inteiro", () => {
   if(!BANCO_OK) throw new Error("banco não carregou: " + BANCO_ERRO);
   igual(BANCO.length >= MIN_QUESTOES, true);
+});
+
+teste("prova fecha depois de PASSOS_FECHAR passos, e só com o jogo rodando", () => {
+  const q = { fechar:0 };
+  igual(contarFechamento(q), false, "sem resposta");
+  q.fechar = PASSOS_FECHAR;
+  for(let i = 1; i < PASSOS_FECHAR; i++) igual(contarFechamento(q), false, "passo " + i);
+  igual(contarFechamento(q), true, "último passo");
+  igual(contarFechamento(q), false, "não fecha duas vezes");
 });
 
 function rodarTestes(){
