@@ -735,13 +735,24 @@ function fecharBonus(ok){
     setTimeout(() => bip(1140, .16, "square", .05), 110);
   } else {
     g.erradas.push({ q:g.quiz.p.q, r:g.quiz.certa, e:g.quiz.p.e });
-    aviso("Era " + g.quiz.certa + " · " + g.quiz.p.e);
     bip(160, .25, "sawtooth", .05);
   }
+  const explicacao = ok ? "" : "Era " + g.quiz.certa + ". " + g.quiz.p.e;
   g.quiz = null;
   estado = "jogo";
   hud();
   novaOnda();
+  if(explicacao) mostrarExplicacao(explicacao);
+}
+
+/* Depois de um erro, a resposta certa e a explicação ficam na faixa (HTML, quebra
+   linha) durante uma intro mais longa; quando o combate começa, volta o texto da onda. */
+const PASSOS_EXPLICACAO = 240; // ~4 s
+function mostrarExplicacao(texto){
+  g.faixaOnda = [el("stripTag").textContent, el("stripText").textContent];
+  faixa("RESPOSTA", texto);
+  aviso("RESPOSTA CERTA NA FAIXA ACIMA");
+  g.t = Math.max(g.t, PASSOS_EXPLICACAO);
 }
 
 async function fim(){
@@ -908,7 +919,10 @@ function passo(){
   if(estado === "bonus"){ moverNave(); passoBonus(); return; }
   if(g.fase === "intro"){
     if(g.boss) g.boss.y += (g.boss.yAlvo - g.boss.y)*.07;
-    if(--g.t <= 0){ g.fase = "combate"; if(g.boss) g.boss.y = g.boss.yAlvo; }
+    if(--g.t <= 0){
+      g.fase = "combate"; if(g.boss) g.boss.y = g.boss.yAlvo;
+      if(g.faixaOnda){ faixa(g.faixaOnda[0], g.faixaOnda[1]); g.faixaOnda = null; }
+    }
     moverNave(); return;
   }
 
