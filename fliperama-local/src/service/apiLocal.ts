@@ -69,6 +69,8 @@ export async function buscarApelidosBloqueados(): Promise<string[]> {
   return extrairPalavrasBloqueadas(await resposta.json())
 }
 
+export const TEMPO_LIMITE_ENVIO_RESULTADO_MS = 10_000
+
 export async function enviarResultado(
   resultado: ResultadoPartida
 ) {
@@ -80,6 +82,7 @@ export async function enviarResultado(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(resultado),
+      signal: AbortSignal.timeout(TEMPO_LIMITE_ENVIO_RESULTADO_MS),
     }
   )
 

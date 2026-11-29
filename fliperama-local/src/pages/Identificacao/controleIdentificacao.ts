@@ -5,13 +5,14 @@ export const MENSAGEM_CONFIG_INDISPONIVEL =
   'Não foi possível carregar a lista de apelidos. Tente novamente.'
 export const JANELA_ENTER_ABERTURA_MS = 200
 
-export type CampoIdentificacao = 'matricula' | 'apelido' | 'salvar' | 'anonimo'
+export type CampoIdentificacao = 'matricula' | 'apelido' | 'salvar' | 'anonimo' | 'voltar'
 
 export const ORDEM_CAMPOS: readonly CampoIdentificacao[] = [
   'matricula',
   'apelido',
   'salvar',
   'anonimo',
+  'voltar',
 ]
 
 export type AcaoTecladoIdentificacao =
@@ -23,20 +24,22 @@ export type AcaoTecladoIdentificacao =
 export function decidirTeclaIdentificacao(
   tecla: string,
   campoAtual: CampoIdentificacao,
-  repetida = false
+  repetida = false,
+  podeVoltar = false
 ): AcaoTecladoIdentificacao {
   // Esc segurado ao pular o voto não deve cancelar a identificação recém-aberta.
   if (tecla === 'Escape' && repetida) return { tipo: 'ignorar' }
   if (tecla === 'Escape') return { tipo: 'salvar-anon' }
 
-  const indice = ORDEM_CAMPOS.indexOf(campoAtual)
+  const campos = podeVoltar ? ORDEM_CAMPOS : ORDEM_CAMPOS.slice(0, -1)
+  const indice = campos.indexOf(campoAtual)
   if (indice < 0) return { tipo: 'nenhuma' }
 
   if (tecla === 'ArrowDown') {
-    return { tipo: 'focar', campo: ORDEM_CAMPOS[Math.min(indice + 1, ORDEM_CAMPOS.length - 1)] }
+    return { tipo: 'focar', campo: campos[Math.min(indice + 1, campos.length - 1)] }
   }
   if (tecla === 'ArrowUp') {
-    return { tipo: 'focar', campo: ORDEM_CAMPOS[Math.max(indice - 1, 0)] }
+    return { tipo: 'focar', campo: campos[Math.max(indice - 1, 0)] }
   }
 
   return { tipo: 'nenhuma' }

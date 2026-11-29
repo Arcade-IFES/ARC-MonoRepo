@@ -123,6 +123,7 @@ function App() {
   if (tela === 'identificacao') {
     return (<Identificacao 
         onContinuar={IdentificarJogador}
+        onCancelar={voltarInicio}
         obterAberturaMs={obterAberturaIdentificacaoMs}
     />)
   }

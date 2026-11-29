@@ -116,6 +116,24 @@ test('Esc repetido na identificação é consumido sem cancelar em qualquer camp
   })
 })
 
+test('setas alcançam o botão de saída apenas depois de uma falha de envio', () => {
+  assert.deepEqual(decidirTeclaIdentificacao('ArrowDown', 'anonimo'), {
+    tipo: 'focar', campo: 'anonimo',
+  })
+  assert.deepEqual(decidirTeclaIdentificacao('ArrowDown', 'anonimo', false, true), {
+    tipo: 'focar', campo: 'voltar',
+  })
+  assert.deepEqual(decidirTeclaIdentificacao('ArrowUp', 'voltar', false, true), {
+    tipo: 'focar', campo: 'anonimo',
+  })
+  assert.deepEqual(decidirTeclaIdentificacao('ArrowDown', 'voltar', false, true), {
+    tipo: 'focar', campo: 'voltar',
+  })
+  assert.deepEqual(decidirTeclaIdentificacao('Escape', 'voltar', false, true), {
+    tipo: 'salvar-anon',
+  })
+})
+
 test('deveIgnorarEnterAbertura cobre o Enter herdado da tela anterior', () => {
   assert.equal(deveIgnorarEnterAbertura(1000, 1050), true)
   assert.equal(deveIgnorarEnterAbertura(1000, 1000 + JANELA_ENTER_ABERTURA_MS), false)

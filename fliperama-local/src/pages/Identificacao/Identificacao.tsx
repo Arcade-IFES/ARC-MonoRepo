@@ -15,16 +15,18 @@ import './Identificacao.css'
 
 type identificacaoProps = {
   onContinuar: (matricula: string, apelido: string) => Promise<void>
+  onCancelar: () => void
   obterAberturaMs: () => number
 }
 
-function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
+function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificacaoProps) {
   const [matricula, setMatricula] = useState('')
   const [apelido, setApelido] = useState('')
   const [palavrasBloqueadas, setPalavrasBloqueadas] = useState<string[] | null>(null)
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(false)
   const [salvando, setSalvando] = useState(false)
+  const [falhaEnvio, setFalhaEnvio] = useState(false)
   const [campoAtual, setCampoAtual] = useState<CampoIdentificacao>('apelido')
 
   const carregandoRef = useRef(false)
@@ -34,6 +36,7 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
   const apelidoRef = useRef<HTMLInputElement>(null)
   const salvarRef = useRef<HTMLButtonElement>(null)
   const anonimoRef = useRef<HTMLButtonElement>(null)
+  const voltarRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let ativo = true
@@ -55,7 +58,8 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
     if (campo === 'matricula') matriculaRef.current?.focus()
     else if (campo === 'apelido') apelidoRef.current?.focus()
     else if (campo === 'salvar') salvarRef.current?.focus()
-    else anonimoRef.current?.focus()
+    else if (campo === 'anonimo') anonimoRef.current?.focus()
+    else voltarRef.current?.focus()
 
     setCampoAtual(campo)
   }
@@ -65,7 +69,9 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
 
     salvandoRef.current = true
     setSalvando(true)
+    setFalhaEnvio(false)
     setErro('')
+    focarCampo('apelido')
 
     try {
       await onContinuar(matriculaPartida, apelidoPartida)
@@ -75,6 +81,7 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
           ? MENSAGEM_APELIDO_BLOQUEADO
           : 'Não foi possível salvar a partida. Verifique o servidor e tente novamente.'
       )
+      setFalhaEnvio(true)
       focarCampo('apelido')
     } finally {
       salvandoRef.current = false
@@ -111,6 +118,7 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
       carregandoRef.current = true
       setCarregando(true)
       setErro('')
+      focarCampo('apelido')
 
       let listaVerificada: string[]
       try {
@@ -161,7 +169,7 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
       return
     }
 
-    const acao = decidirTeclaIdentificacao(event.key, campoAtual, event.repeat)
+    const acao = decidirTeclaIdentificacao(event.key, campoAtual, event.repeat, falhaEnvio && !salvando)
     if (acao.tipo === 'nenhuma') return
 
     event.preventDefault()
@@ -234,7 +242,7 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
           ref={salvarRef}
           type="submit"
           onFocus={() => setCampoAtual('salvar')}
-          disabled={salvando || carregando}
+          aria-disabled={salvando || carregando}
         >
           {carregando ? 'VERIFICANDO...' : salvando ? 'SALVANDO...' : 'SALVAR PARTIDA'}
         </button>
@@ -246,10 +254,22 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
         className="identificacao-anonimo"
         onFocus={() => setCampoAtual('anonimo')}
         onClick={salvarAnonimo}
-        disabled={salvando}
+        aria-disabled={salvando}
       >
         JOGAR SEM IDENTIFICAÇÃO
       </button>
+
+      {falhaEnvio && !salvando && (
+        <button
+          ref={voltarRef}
+          type="button"
+          className="identificacao-anonimo"
+          onFocus={() => setCampoAtual('voltar')}
+          onClick={onCancelar}
+        >
+          VOLTAR SEM SALVAR
+        </button>
+      )}
 
       <p className="identificacao-teclas">[ ↑ ↓ ] ESCOLHER CAMPO  [ ENTER ] CONFIRMAR  [ ESC ] SALVAR ANON</p>
     </main>
