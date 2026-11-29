@@ -1,0 +1,22 @@
+site_name: Fliperama Local — Recreio Arcade (G3)
+repo_url: https://github.com/Arcade-IFES/ARC-MonoRepo
+edit_uri: edit/main/fliperama-local/docs/
+theme:
+  name: mkdocs
+  locale: pt_BR
+nav:
+  - Início: index.md
+  - Ambiente de demonstração: ambiente-demo.md
+  - Planejamento:
+      - Requisitos: planejamento/requisitos.md
+      - Backlog: planejamento/backlog.md
+      - Funcionalidades fim a fim: planejamento/features-fim-a-fim.md
+      - Arquitetura e entregas: planejamento/arquitetura.md
+      - Matriz de dependências: planejamento/dsm.md
+  - Referência:
+      - API de Gestão (G1): referencia/api-gestao-g1.md
+      - Template de issue do Multica: referencia/template-issue-multica.md
+  - Histórico:
+      - Spec-Kit: referencia/spec-kit.md
+      - Guia Spec-Kit + Caveman do Grupo: referencia/spec-kit-caveman.md
+      - Teste de perda de informação: referencia/teste-perda-informacao.md
