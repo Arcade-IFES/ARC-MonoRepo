@@ -126,14 +126,14 @@ As questões são embaralhadas durante a partida e aparecem nos campos de astero
 
 ### Como adicionar questões
 
-Abra o `questoes.json` e copie um objeto da lista `questoes`, mantendo todos os campos:
+O `questoes.json` segue o formato da plataforma Recreio Arcade (`jogos/docs/referencia/contrato-submissao-recreio-arcade.md`): `tema` e `nivel` na raiz, iguais aos do `game.json`, e a lista `questoes`. Copie um objeto da lista, mantendo todos os campos:
 
 ```json
 {
-  "id": 101,
-  "pergunta": "Qual matemática escreveu o primeiro algoritmo destinado a ser processado por uma máquina?",
+  "id": "q101",
+  "enunciado": "Qual matemática escreveu o primeiro algoritmo destinado a ser processado por uma máquina?",
   "alternativas": ["Ada Lovelace", "Marie Curie", "Katherine Johnson", "Grace Hopper"],
-  "resposta": 0,
+  "correta": 0,
   "explicacao": "Ada Lovelace descreveu um método para calcular números de Bernoulli na máquina analítica.",
   "fonte": "https://www.sciencehistory.org/education/scientific-biographies/ada-lovelace/"
 }
@@ -141,8 +141,8 @@ Abra o `questoes.json` e copie um objeto da lista `questoes`, mantendo todos os 
 
 Regras:
 
-1. **`id` único** e **exatamente 4 alternativas**.
-2. **O campo `resposta` indica o índice da alternativa correta**, começando em zero. O jogo embaralha a ordem na hora de posicionar os asteroides.
+1. **`id` em texto e único** (`q1`, `q2`…) e **exatamente 4 alternativas** (uma por asteroide).
+2. **O campo `correta` indica o índice da alternativa correta**, começando em zero. O jogo embaralha a ordem na hora de posicionar os asteroides.
 3. **As alternativas precisam caber no asteroide**: o jogo quebra em até duas linhas, então nomes completos de até uns 26 caracteres funcionam. O enunciado aparece na faixa acima da tela e deve ser lido em poucos segundos.
 4. **Toda questão deve ter `explicacao` e `fonte`**, para que a atividade também seja material de estudo.
 
