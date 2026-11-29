@@ -1,5 +1,9 @@
 # Contract: Browser Storage (Ranking and Sound)
 
+> **Superseded (ARC-7, 2026-11-29).** The game no longer uses `localStorage`. The ranking and the mute choice live
+> in memory for the open session only (deviation D-1 in `.specify/memory/constitution.md`, RJ-18). This file is
+> kept as the history of feature 001.
+
 Only two values are persisted, in the browser's `localStorage` on the player's device. No server, account, or
 network call is involved. All access goes through four small functions; no other code touches storage.
 
