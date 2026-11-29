@@ -1,12 +1,12 @@
 <!--
 Sync Impact Report
-Version change: none -> 1.0.0 (first ratified version for Órbita do Saber)
-Modified principles: none
-Added sections: Part I (copied from contratos/CONSTITUICAO-JOGOS.md, translated to English), Governance,
-  Part II O-I to O-VII, Recorded Deviations D-1 and D-2
+Version change: 1.0.0 -> 1.1.0 (MINOR: new recorded deviation D-3)
+Modified principles: none (Part I unchanged; IV and V yield to RJ-18 through D-3)
+Added sections: Recorded Deviations D-3
 Removed sections: none
-Deferred TODOs: none. D-1 and D-2 are known deviations of the current game; they are tracked in
-  specs/001-orbita-do-saber/plan.md (Complexity Tracking) and need reviewer approval.
+Deferred TODOs: fixing Principles IV and V in contratos/CONSTITUICAO-JOGOS.md is a decision for the four
+  groups. D-3 is tracked in specs/002-orbita-maquina-fliperama/plan.md (Complexity Tracking).
+Previous: 1.0.0 added Part I, Governance, Part II O-I to O-VII, and D-1 and D-2.
 -->
 
 # Arcade-IFES Games Constitution — Órbita do Saber
@@ -150,4 +150,12 @@ Recreio Arcade runner) to read `questoes.json`. The game still needs no install 
 offline once served. This deviation follows from D-1 and MUST be revisited if the group moves the bank to a
 format that a classic `<script>` can load.
 
-**Version**: 1.0.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-28
+### D-3. Nothing stored on the arcade machine (deviates from Principles IV and V)
+The Recreio Arcade machine is shared, and the platform contract (RJ-18) forbids a game from storing player
+data. Órbita do Saber therefore does not remember the mute choice (Principle IV) and does not keep the ranking in
+`localStorage` (Principle V): the top-10 ranking and the best score live in memory for the open session only, and
+the game opens with sound on. Mute with the `M` key and the visible button still works during the session. The
+game writes nothing to browser storage, a host storage API, or a file. Fixing Principles IV and V in
+`contratos/CONSTITUICAO-JOGOS.md` is a decision for the four groups; until then this deviation stands.
+
+**Version**: 1.1.0 | **Ratified**: 2026-11-28 | **Last Amended**: 2026-11-29

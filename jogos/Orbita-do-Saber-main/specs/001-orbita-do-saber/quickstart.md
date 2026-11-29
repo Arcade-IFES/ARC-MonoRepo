@@ -49,13 +49,14 @@ data details are in [contracts/](contracts/) and [data-model.md](data-model.md).
 ### E. End and ranking (User Story 5)
 
 1. Finish with at least one missed question. Expect stats and the missed list with explanations.
-2. Type initials, press Enter. Expect "Melhores pilotos" with the entry highlighted; reload and see it again.
-3. In a private window with storage blocked, save. Expect "Não foi possível salvar o ranking neste navegador."
+2. Type initials, press Enter. Expect "Melhores pilotos" with the entry highlighted; reload and expect an empty
+   ranking (session only since feature 002, deviation D-3).
+3. Removed in feature 002: nothing is saved, so there is no "could not save" note.
 
 ### F. Sound (User Story 6)
 
 1. Hear the combat theme, the question theme (faster in the last 5 s), the boss theme.
-2. Press M. Expect silence and "♪ SOM: OFF". Reload. Expect still muted.
+2. Press M. Expect silence and "♪ SOM: OFF". Reload. Expect "♪ SOM: ON" (not remembered since feature 002, D-3).
 
 ### G. Phone and pause (User Story 7)
 
