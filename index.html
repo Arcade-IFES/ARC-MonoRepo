@@ -312,7 +312,7 @@
     <h2 class="titulao">SNAKE</h2>
     <p class="suave">Coma frutas, responda às perguntas e não bata!</p>
     <p id="titulo-versao" class="suave"></p>
-    <p id="titulo-aviso" class="aviso-erro" hidden>Perguntas não encontradas. Verifique o arquivo perguntas.js.</p>
+    <p id="titulo-aviso" class="aviso-erro" hidden>Perguntas não encontradas. Verifique o arquivo questoes.json (ou perguntas.js).</p>
     <div class="botoes">
       <button id="btn-jogar" class="botao" type="button">Jogar</button>
       <button id="btn-ranking" class="botao sec" type="button">Ranking</button>
@@ -648,6 +648,37 @@ function prepararBanco(lista) {
     if (validarPergunta(p)) validas.push(p); else ignoradas.push(i);
   });
   return { validas: validas, ignoradas: ignoradas };
+}
+
+// Converte o questoes.json da plataforma para o formato interno { q, a, e, m } do perguntas.js:
+// a alternativa correta vai para a primeira posição, e o tópico vem de "materia" (ou do tema do banco).
+// Questões fora do formato viram null e são ignoradas por prepararBanco, como no perguntas.js.
+function converterQuestoes(dados) {
+  if (!dados || typeof dados !== "object" || !Array.isArray(dados.questoes)) return null;
+  return dados.questoes.map(function (x) {
+    if (!x || typeof x !== "object" || !Array.isArray(x.alternativas)) return null;
+    const c = x.correta;
+    if (!Number.isInteger(c) || c < 0 || c >= x.alternativas.length) return null;
+    const a = [x.alternativas[c]].concat(x.alternativas.filter(function (_, i) { return i !== c; }));
+    return { q: x.enunciado, a: a, e: x.explicacao, m: x.materia || dados.tema };
+  });
+}
+
+// O banco oficial é o questoes.json. Aberto com duplo clique (file://), o navegador bloqueia o
+// fetch; nesse caso (ou se o arquivo faltar ou estiver quebrado) o jogo usa o perguntas.js de reserva.
+function carregarQuestoes() {
+  return fetch("questoes.json")
+    .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+    .then(function (dados) {
+      const lista = converterQuestoes(dados);
+      if (!lista) throw new Error("questoes.json fora do formato");
+      return lista;
+    })
+    .catch(function (erro) {
+      console.warn("questoes.json indisponível, usando perguntas.js:", erro && erro.message);
+      if (window.perguntasFalhou === true || typeof PERGUNTAS === "undefined") return null;
+      return PERGUNTAS;
+    });
 }
 
 // Sorteia uma matéria por vez (rodízio) e não repete pergunta até esgotar o banco.
@@ -1040,6 +1071,21 @@ testar("validarPergunta", function () {
   afirmar(prepararBanco(undefined).validas.length === 0 && prepararBanco([]).validas.length === 0, "banco ausente ou vazio");
   const b = prepararBanco([perguntaModelo(1, "A"), { q: "" }, perguntaModelo(2, "B")]);
   afirmar(b.validas.length === 2 && b.ignoradas.length === 1 && b.ignoradas[0] === 1, "pula inválidas");
+});
+
+testar("converterQuestoes: questoes.json vira o formato interno", function () {
+  const dados = { tema: "Bancos de Dados", nivel: "n", questoes: [
+    { id: "q1", enunciado: "E1", alternativas: ["w", "x", "certa", "z"], correta: 2, explicacao: "X1", fonte: "f", materia: "SQL" },
+    { id: "q2", enunciado: "E2", alternativas: ["certa", "b", "c", "d"], correta: 0, explicacao: "X2", fonte: "f" },
+    { id: "q3", enunciado: "E3", alternativas: ["a", "b"], correta: 5, explicacao: "X3", fonte: "f" }
+  ] };
+  const l = converterQuestoes(dados);
+  afirmar(l.length === 3, "mantém as posições");
+  afirmar(l[0].q === "E1" && l[0].e === "X1" && l[0].m === "SQL", "enunciado, explicação e matéria");
+  afirmar(l[0].a.join() === "certa,w,x,z", "correta vai para a primeira posição");
+  afirmar(l[1].m === "Bancos de Dados", "sem matéria usa o tema");
+  afirmar(l[2] === null, "correta fora das alternativas é ignorada");
+  afirmar(converterQuestoes({}) === null && converterQuestoes(null) === null, "sem lista de questões");
 });
 
 testar("sorteio: sem repetir, matérias equilibradas, reinicia", function () {
@@ -1853,19 +1899,24 @@ function iniciar() {
   mudo = carregarMudo();
   ranking = carregarRanking();
 
-  const banco = prepararBanco(typeof PERGUNTAS === "undefined" ? null : PERGUNTAS);
-  bancoValido = banco.validas;
-  if (banco.ignoradas.length) console.warn("Perguntas ignoradas (posições no arquivo):", banco.ignoradas.join(", "));
-  const semPerguntas = bancoValido.length === 0 || window.perguntasFalhou === true;
-  if (window.perguntasFalhou === true) bancoValido = [];
-  $("titulo-aviso").hidden = !semPerguntas;
-  $("btn-jogar").disabled = semPerguntas;
+  $("btn-jogar").disabled = true;
 
   aplicarMudo();
   ligarEntrada();
   ajustarTabuleiro();
   mudarEstado("TITULO");
   requestAnimationFrame(quadro);
+  carregarQuestoes().then(aplicarBanco);
+}
+
+function aplicarBanco(lista) {
+  const banco = prepararBanco(lista);
+  bancoValido = banco.validas;
+  if (banco.ignoradas.length) console.warn("Perguntas ignoradas (posições no arquivo):", banco.ignoradas.join(", "));
+  const semPerguntas = bancoValido.length === 0;
+  $("titulo-aviso").hidden = !semPerguntas;
+  $("btn-jogar").disabled = semPerguntas;
+  if (!semPerguntas && estado === "TITULO") $("btn-jogar").focus({ preventScroll: true });
 }
 
 function iniciarTestes() {
