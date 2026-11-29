@@ -79,6 +79,30 @@ export async function enviarResultado(
   return resposta.json()
 }
 
+export type MotivoEventoSessao = 'abandono' | 'timeout_carregamento' | 'timeout_partida'
+
+/**
+ * Registra abandono ou timeout no log de sessão do servidor local.
+ * Quem chama não deve esperar a resposta: a saída do jogo não depende disso.
+ */
+export async function registrarEventoSessao(
+  motivo: MotivoEventoSessao,
+  jogoId: string
+): Promise<void> {
+  const resposta = await fetch(`${obterUrlApi()}/logs`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ motivo, jogoId }),
+    keepalive: true,
+  })
+
+  if (!resposta.ok) {
+    throw new Error('Não foi possível registrar o evento de sessão')
+  }
+}
+
 export async function buscarRankingJogo(
   jogoId: string,
   limite = 100

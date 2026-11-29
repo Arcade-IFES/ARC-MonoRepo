@@ -6,6 +6,7 @@ import {
   avisoTimeout,
   criarControleTempoJogo,
   decidirTeclaJogo,
+  limparIframe,
   registrarSaidaEmSegundoPlano,
   type MotivoTimeout,
   type Relogio,
@@ -168,4 +169,12 @@ test('envio do log em segundo plano não lança nem espera o servidor', async ()
   } finally {
     console.error = erroOriginal
   }
+})
+
+test('limparIframe aponta o iframe para about:blank e tolera ausência', () => {
+  const frame = { src: '/jogos/exemplo/index.html' }
+  limparIframe(frame)
+  assert.equal(frame.src, 'about:blank')
+  limparIframe(null)
+  limparIframe(undefined)
 })

@@ -133,3 +133,15 @@ export function registrarSaidaEmSegundoPlano(
     console.error('Não foi possível registrar o evento de sessão:', erro)
   }
 }
+
+export const SRC_IFRAME_VAZIO = 'about:blank'
+
+/**
+ * RF-L10: aponta o iframe para about:blank antes de removê-lo do DOM,
+ * para o navegador descarregar o jogo e liberar a memória.
+ */
+export function limparIframe(frame: { src: string } | null | undefined): void {
+  if (frame && frame.src !== SRC_IFRAME_VAZIO) {
+    frame.src = SRC_IFRAME_VAZIO
+  }
+}

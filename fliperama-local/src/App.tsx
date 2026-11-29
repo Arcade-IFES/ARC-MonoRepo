@@ -44,6 +44,13 @@ function App() {
     setTela('jogo')
   }
 
+  function sairDoJogo() {
+    setJogoSelecionado(null)
+    setDadosPlacar(null)
+    setAvaliacao(null)
+    setTela('jogos')
+  }
+
   function FinalizarJogo(placar: DadosPlacar) {
     setDadosPlacar(placar)
     setTela('resultado')
@@ -103,7 +110,7 @@ function App() {
       <Jogo
         jogo={jogoSelecionado}
         onFinalizar={FinalizarJogo}
-        onVoltarInicio={voltarInicio}
+        onSair={sairDoJogo}
       />
     )
   }
