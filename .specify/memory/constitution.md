@@ -1,13 +1,12 @@
 <!--
 Sync Impact Report
-Version change: 2.1.0 -> 3.0.0 (MAJOR: rule S-VII redefined; the subject area changed from general knowledge
-  and high-school content to databases only)
-Modified principles: S-VII "Subject Area and Audience" (same title; new subject rules and a rationale)
-Added sections: none
+Version change: 3.0.0 -> 3.1.0 (MINOR: new recorded deviation D-1, issue ARC-7)
+Modified principles: none (Part I unchanged; IV and V yield to RJ-18 through D-1)
+Added sections: Recorded Deviations D-1
 Removed sections: none
-Deferred TODOs: none. Part I is unchanged. Dependent documents that still describe the old subject area
-  (spec.md FR-054, spec.md assumptions, tasks T020 to T025) are outside this command and are listed as
-  Next Actions.
+Deferred TODOs: fixing Principles IV and V in contratos/CONSTITUICAO-JOGOS.md is a decision for the four
+  groups. specs/001-snake-game/contracts/armazenamento.md is marked as superseded by D-1.
+Previous: 3.0.0 redefined S-VII (databases only).
 -->
 
 # Arcade-IFES Games Constitution
@@ -151,4 +150,16 @@ explanations, as required by Principle VII.
 
 Rationale: the game supports the databases course, so every question round reinforces course content.
 
-**Version**: 3.0.0 | **Ratified**: 2026-09-19 | **Last Amended**: 2026-09-20
+## Recorded Deviations
+
+### D-1. Nothing stored on the arcade machine (deviates from Principles IV and V)
+The Recreio Arcade machine is shared, and the platform contract (RJ-18) forbids a game from storing player data.
+Snake therefore does not remember the mute choice (Principle IV) and does not keep the ranking in `localStorage`
+(Principle V): the top-10 ranking lives in memory for the open session only, and the game opens with sound on.
+Mute with the `M` key and the visible button still works during the session. The submission contract (section 5)
+asks for a nickname of 1 to 9 characters (`A-Z` and digits), so the ranking uses that nickname in place of
+three-letter initials, and the game sends the `PLACAR` message to the arcade at the end of the match. The game
+writes nothing to browser storage or a file. Fixing Principles IV and V in `contratos/CONSTITUICAO-JOGOS.md` is a
+decision for the four groups; until then this deviation stands.
+
+**Version**: 3.1.0 | **Ratified**: 2026-09-19 | **Last Amended**: 2026-11-29

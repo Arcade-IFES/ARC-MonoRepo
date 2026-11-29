@@ -54,9 +54,20 @@ joga (não durante a pausa nem durante as perguntas).
 
 ### Fim de jogo e ranking
 
-No fim, o jogo mostra a **revisão das perguntas** que você errou, com a resposta certa e a explicação. Se a
-sua pontuação entrar no top 10, digite três letras (suas iniciais) para salvá-la. O ranking fica guardado no
-próprio navegador do seu aparelho: cada computador ou celular tem o seu.
+No fim, o jogo mostra a **revisão das perguntas** que você errou, com a resposta certa e a explicação, e pede um
+**apelido** de 1 a 9 letras (A-Z) ou números. Se o apelido estiver vazio ou passar de 9 caracteres, o jogo diz o que
+corrigir e não segue. Ao confirmar:
+
+- dentro do fliperama do Recreio Arcade, o jogo envia a mensagem `PLACAR` com pontos, duração, acertos, erros e
+  tema, só para a origem que mandou o `ARCADE_INIT`;
+- se a pontuação entrar no top 10, o apelido entra no ranking.
+
+O ranking vale **só para a sessão aberta**: fica na memória e some quando o jogo fecha. A máquina do fliperama é
+compartilhada e não pode guardar dado de jogador (RJ-18), então o jogo não grava placar, apelido nem a escolha de
+som no navegador. Ele sempre abre com o som ligado.
+
+Para conferir o placar num iframe que faz o papel do fliperama, rode `tests/validar-placar.mjs` (instruções no
+começo do arquivo).
 
 ## Como editar as perguntas
 
