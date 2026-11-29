@@ -14,9 +14,9 @@ All paths are relative to `jogos/Orbita-do-Saber-main/`. `index.html` tasks are 
 
 ## Phase 1: Setup
 
-- [ ] T001 [P] Add `fontes/` with the four Latin WOFF2 files from `@fontsource/press-start-2p` and `@fontsource/nunito`
+- [x] T001 [P] Add `fontes/` with the four Latin WOFF2 files from `@fontsource/press-start-2p` and `@fontsource/nunito`
   5.3.0 (Press Start 2P 400; Nunito 400, 700, 900)
-- [ ] T002 [P] Add the font credits and the OFL 1.1 notice to `CREDITOS.md`
+- [x] T002 [P] Add the font credits and the OFL 1.1 notice to `CREDITOS.md`
 - [ ] T003 [P] Record deviation D-3 in `.specify/memory/constitution.md` (Principles IV and V yield to RJ-18) and bump
   it to 1.1.0
 
@@ -25,14 +25,15 @@ All paths are relative to `jogos/Orbita-do-Saber-main/`. `index.html` tasks are 
 - [ ] T004 Add `#teste` checks in `index.html`: (a) no `<link>` or `@import` points outside the package;
   (b) `ranking.gravar()` then `ranking.carregar()` returns the list in the same session; (c) after `gravar()`,
   `localStorage` has no `orbita_` key; (d) toggling sound writes no `orbita_mudo`. They must fail before T005–T008.
+  (a) done in ARC-4: it failed before T005 and passes after it; (b)–(d) stay with US-04.
 
 ## Phase 3: User Story 1 — Play offline with the same look (US-03, P1)
 
-- [ ] T005 [US1] Replace the Google Fonts `<link>` tags in `index.html` with `@font-face` rules for "Press Start 2P"
+- [x] T005 [US1] Replace the Google Fonts `<link>` tags in `index.html` with `@font-face` rules for "Press Start 2P"
   and "Nunito" pointing to `fontes/`, `font-display: block`
-- [ ] T006 [US1] Validate scenario "Máquina sem internet mostra o visual completo" with a headless run at 1024×768
+- [x] T006 [US1] Validate scenario "Máquina sem internet mostra o visual completo" with a headless run at 1024×768
   and the network blocked; save a screenshot in `specs/002-orbita-maquina-fliperama/evidencias/`
-- [ ] T007 [US1] Validate scenario "O jogo não tenta acessar a internet": a full match logs 0 requests outside the
+- [x] T007 [US1] Validate scenario "O jogo não tenta acessar a internet": a full match logs 0 requests outside the
   local server
 
 ## Phase 4: User Story 2 — Do not store player data (US-04, P1)
