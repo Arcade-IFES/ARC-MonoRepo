@@ -21,7 +21,7 @@ O código do G3 vive em `fliperama-local/` dentro de [`Arcade-IFES/ARC-MonoRepo`
 - Nunca faça commit direto na `main`.
 - O PR do G3 só altera arquivos dentro de `fliperama-local/`. Mudança em `contratos/` é decidida pelos quatro grupos.
 - O monorepo não tem CI para o G3. Todo PR traz colada a saída de `npm test && npm run lint && npm run build`, executados dentro de `fliperama-local/`.
-- Em issues do Multica, o título do PR leva o ID da issue (`ARC-...`).
+- Em issues do Multica, o título do PR leva o ID da issue gerado pelo Multica.
 
 ```text
 main ─────────────────────────────────────── main
@@ -95,7 +95,7 @@ O projeto segue [Semantic Versioning 2.0.0](https://semver.org/lang/pt-BR/): `MA
 
 ## 4. Issues e revisão
 
-Cada pendência vira uma issue no project **Plataforma Local** do workspace `ARC` no Multica, com:
+Cada pendência vira uma issue no project **Plataforma Local** do workspace do G3 no Multica, seguindo o [template de issue](docs/referencia/template-issue-multica.md), com:
 
 - o requisito de origem (`RE-20`, `RE-21` ou `RE-22`) e os RF envolvidos;
 - critérios de aceitação em Gherkin;

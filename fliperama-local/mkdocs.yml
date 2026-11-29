@@ -15,6 +15,7 @@ nav:
       - Matriz de dependências: planejamento/dsm.md
   - Referência:
       - API de Gestão (G1): referencia/api-gestao-g1.md
+      - Template de issue do Multica: referencia/template-issue-multica.md
   - Histórico:
       - Spec-Kit: referencia/spec-kit.md
       - Guia Spec-Kit + Caveman do Grupo: referencia/spec-kit-caveman.md

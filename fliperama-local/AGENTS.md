@@ -64,7 +64,7 @@ Valem para todo código em `fliperama-local/`:
 | Papel | Faz | Não faz |
 | --- | --- | --- |
 | **Lead** | Recebe a issue, recorta o trabalho e encaminha ao Engineer responsável | Editar código; fazer merge sem aprovação de uma pessoa do grupo |
-| **Engineer** | Implementa e abre o PR com o ID da issue (`ARC-...`) no título | Mexer em arquivos fora de `fliperama-local/` |
+| **Engineer** | Implementa e abre o PR com o ID da issue do Multica no título | Mexer em arquivos fora de `fliperama-local/` |
 | **Reviewer** | Revisa o diff contra os critérios em Gherkin da issue, apontando arquivo e linha | Modificar código |
 
 Regras que valem para todos:
