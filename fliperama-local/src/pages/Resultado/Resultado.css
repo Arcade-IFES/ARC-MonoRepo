@@ -189,6 +189,51 @@
     0 0 6px rgba(0, 245, 255, 0.8);
 }
 
+@media (max-height: 800px) and (min-width: 601px) {
+  .resultado-screen {
+    padding: 20px;
+  }
+
+  .resultado-status {
+    margin-bottom: 10px;
+  }
+
+  .resultado-container h1 {
+    margin-bottom: 20px;
+    font-size: 56px;
+  }
+
+  .pontuacao-box {
+    padding: 16px;
+    margin-bottom: 24px;
+  }
+
+  .pontuacao-box strong {
+    font-size: 56px;
+  }
+
+  .avaliacao-container h2 {
+    margin-bottom: 18px;
+  }
+
+  .resultado-instrucao {
+    margin-top: 24px;
+  }
+
+  .resultado-container .ranking-painel {
+    margin-top: 16px;
+    padding: 12px 18px;
+  }
+
+  .resultado-container .ranking-painel-lista {
+    gap: 4px;
+  }
+
+  .resultado-container .ranking-painel-item {
+    padding: 4px 8px;
+  }
+}
+
 @media (max-width: 600px) {
   .notas {
     gap: 10px;

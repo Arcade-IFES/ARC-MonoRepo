@@ -161,11 +161,13 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
       return
     }
 
-    const acao = decidirTeclaIdentificacao(event.key, campoAtual)
+    const acao = decidirTeclaIdentificacao(event.key, campoAtual, event.repeat)
     if (acao.tipo === 'nenhuma') return
 
     event.preventDefault()
     event.stopPropagation()
+
+    if (acao.tipo === 'ignorar') return
 
     if (acao.tipo === 'salvar-anon') {
       salvarAnonimo()
@@ -220,7 +222,7 @@ function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
           />
         </label>
 
-        <p>Seu apelido pode aparecer no ranking. Sem identificação, seu placar e voto ainda são salvos.</p>
+        <p>Seu apelido pode aparecer no ranking. Sem identificação, seu placar e o voto, se informado, ainda são salvos.</p>
 
         {erro && (
           <p className="identificacao-erro" role="alert">

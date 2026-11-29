@@ -8,6 +8,7 @@ import Resultado from './pages/Resultado/Resultado'
 import type { Jogo as TipoJogo } from './types/Jogo'
 import type { DadosPlacar } from './pages/Jogo/extrairPontuacao'
 import { enviarResultado, verificarServidorLocal } from './service/apiLocal'
+import { criarResultadoPartida } from './service/resultadoPartida'
 import { Manage } from './pages/Manage/Manage'
 import { avisoTimeout, type MotivoSaida } from './pages/Jogo/controleTempoJogo'
 
@@ -91,28 +92,20 @@ function App() {
     setTela('resultado')
   }
 
-  function confirmarAvaliacao(nota: number) {
+  function confirmarAvaliacao(nota: number | null) {
     aberturaIdentificacaoRef.current = performance.now()
     setAvaliacao(nota)
     setTela('identificacao')
   }
 
   async function IdentificarJogador(matricula: string, apelido: string) {
-    if (!jogoSelecionado || dadosPlacar === null || avaliacao === null) {
+    if (!jogoSelecionado || dadosPlacar === null) {
       throw new Error('Partida não encontrada')
     }
 
-    const resultadoPartida = {
-      matricula,
-      apelido,
-      jogoId: jogoSelecionado.id,
-      pontuacao: dadosPlacar.pontos,
-      avaliacao,
-      ...(dadosPlacar.duracao_s !== undefined ? { duracao_s: dadosPlacar.duracao_s } : {}),
-      ...(dadosPlacar.acertos !== undefined ? { acertos: dadosPlacar.acertos } : {}),
-      ...(dadosPlacar.erros !== undefined ? { erros: dadosPlacar.erros } : {}),
-      ...(dadosPlacar.tema !== undefined ? { tema: dadosPlacar.tema } : {}),
-    }
+    const resultadoPartida = criarResultadoPartida(
+      jogoSelecionado.id, dadosPlacar, matricula, apelido, avaliacao
+    )
 
     await enviarResultado(resultadoPartida)
     voltarInicio()
