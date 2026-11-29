@@ -1,0 +1,19 @@
+{
+  "id": "snake-banco-de-dados",
+  "nome": "Snake",
+  "versao": "1.0.0",
+  "autores": [
+    "Murilo Dias",
+    "Caio Chiabai",
+    "Arthur Valentim"
+  ],
+  "descricao": "Um jogo de cobrinha no estilo dos fliperamas antigos, com perguntas sobre bancos de dados, do inicial ao avançado.",
+  "controles": "Setas ou W, A, S, D para mover, P ou Esc para pausar, 1, 2, 3 ou 4 para responder, M para ligar ou desligar o som",
+  "entrada": "index.html",
+  "capa": "capa.png",
+  "classico_referencia": "Snake",
+  "mecanica": "labirinto",
+  "tema": "Bancos de Dados",
+  "nivel": "ensino médio técnico",
+  "questoes": "questoes.json"
+}
