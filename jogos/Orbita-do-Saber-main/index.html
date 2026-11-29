@@ -4,10 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Órbita do Saber — arcade</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
+  /* Fontes dentro do pacote (sem rede na máquina do fliperama). Subconjunto latino,
+     do @fontsource 5.3.0, licença OFL 1.1 (ver CREDITOS.md). */
+  @font-face{font-family:"Press Start 2P"; font-weight:400; font-display:block; src:url("fontes/press-start-2p-400.woff2") format("woff2")}
+  @font-face{font-family:"Nunito"; font-weight:400; font-display:block; src:url("fontes/nunito-400.woff2") format("woff2")}
+  @font-face{font-family:"Nunito"; font-weight:700; font-display:block; src:url("fontes/nunito-700.woff2") format("woff2")}
+  @font-face{font-family:"Nunito"; font-weight:900; font-display:block; src:url("fontes/nunito-900.woff2") format("woff2")}
+
   :root{
     --amber:#ffc247; --cyan:#3ff0ff; --magenta:#ff43b0; --lime:#b6ff3d;
     --ink:#f3ecff; --dim:#a795d6; --grid:#4a22a5;
@@ -1633,6 +1637,19 @@ teste("ranking com vaga aceita qualquer placar; cheio exige superar o 10º", () 
   igual(entraNoRanking(cheio.slice(0, 3), 0), true, "3 placares");
   igual(entraNoRanking(cheio, 100), false, "empate com o 10º");
   igual(entraNoRanking(cheio, 101), true, "supera o 10º");
+});
+
+teste("nenhum <link> ou @import aponta para fora do pacote", () => {
+  const fora = [];
+  document.querySelectorAll("link[href]").forEach(l => {
+    if(new URL(l.getAttribute("href"), location.href).origin !== location.origin) fora.push(l.getAttribute("href"));
+  });
+  document.querySelectorAll("style").forEach(s => {
+    (s.textContent.match(/@import[^;]*|url\([^)]*\)/g) || []).forEach(r => {
+      if(/(^|[("'\s])(https?:)?\/\//.test(r)) fora.push(r);
+    });
+  });
+  igual(fora, [], "fora do pacote");
 });
 
 function rodarTestes(){
