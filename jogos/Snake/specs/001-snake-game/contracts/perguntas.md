@@ -1,5 +1,10 @@
 # Contract: `perguntas.js` (Question Bank)
 
+> **Superseded in part by `specs/002-snake-pacote-plataforma/`.** The official bank is now `questoes.json`, in the
+> format of `jogos/docs/referencia/contrato-submissao-recreio-arcade.md`. The game reads it first and uses
+> `perguntas.js` only as the fallback when `questoes.json` cannot be read (opening by double-click). The entry shape
+> below still describes `perguntas.js`; both files must hold the same questions (`tests/conferir-questoes.mjs`).
+
 The game and the educator share this file format. It is the Part I, Principle VI contract, plus the Snake
 limits from the spec.
 
@@ -31,7 +36,7 @@ limits from the spec.
 
 | Condition | Behavior |
 |-----------|----------|
-| File missing, unreadable, or `PERGUNTAS` undefined | Title screen shows "Perguntas não encontradas. Verifique o arquivo perguntas.js." and "Jogar" is disabled |
+| No bank can be read (`questoes.json` fails and `perguntas.js` is missing or `PERGUNTAS` undefined) | Title screen shows "Perguntas não encontradas. Verifique o arquivo questoes.json (ou perguntas.js)." and "Jogar" is disabled |
 | `PERGUNTAS` is empty, or no valid entry | Same warning and disabled "Jogar" |
 | An entry breaks a rule above | That entry is skipped; the others are used; the console lists the skipped indexes |
 | Fewer valid questions than a match needs | The drawing restarts from the full valid bank after every question was used |
