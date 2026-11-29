@@ -153,7 +153,7 @@
       ],
       "correta": 0,
       "explicacao": "Uma entidade representa algo sobre o qual guardamos dados, como Aluno, Curso ou Pedido.",
-      "fonte": "P. P. Chen, \"The Entity-Relationship Model — Toward a Unified View of Data\", ACM Transactions on Database Systems 1(1), 1976, seção 2.2. https://www.comp.nus.edu.sg/~lingtw/papers/tods76.chen.pdf",
+      "fonte": "P. P. Chen, \"The Entity-Relationship Model — Toward a Unified View of Data\", ACM Transactions on Database Systems 1(1), 1976, seção 2.2 \"Information Concerning Entities and Relationships (Level 1)\", p. 10 da revista (p. 2 do PDF). https://www.comp.nus.edu.sg/~lingtw/papers/tods76.chen.pdf",
       "materia": "Modelagem"
     },
     {
@@ -167,7 +167,7 @@
       ],
       "correta": 0,
       "explicacao": "Atributos descrevem a entidade. Em Aluno, por exemplo: nome, matrícula e data de nascimento.",
-      "fonte": "P. P. Chen, \"The Entity-Relationship Model — Toward a Unified View of Data\", ACM TODS 1(1), 1976, seção 2.2.3 \"Attribute, Value, and Value Set\". https://www.comp.nus.edu.sg/~lingtw/papers/tods76.chen.pdf",
+      "fonte": "P. P. Chen, \"The Entity-Relationship Model — Toward a Unified View of Data\", ACM TODS 1(1), 1976, seção 2.2.3 \"Attribute, Value, and Value Set\", p. 12 da revista (p. 4 do PDF). https://www.comp.nus.edu.sg/~lingtw/papers/tods76.chen.pdf",
       "materia": "Modelagem"
     },
     {
@@ -237,7 +237,7 @@
       ],
       "correta": 0,
       "explicacao": "O DER mostra as entidades, seus atributos e como elas se relacionam.",
-      "fonte": "P. P. Chen, \"The Entity-Relationship Model — Toward a Unified View of Data\", ACM TODS 1(1), 1976, seção 1 (organização do artigo) e seção 3. https://www.comp.nus.edu.sg/~lingtw/papers/tods76.chen.pdf",
+      "fonte": "P. P. Chen, \"The Entity-Relationship Model — Toward a Unified View of Data\", ACM TODS 1(1), 1976, seção 1 \"Introduction\" (parágrafo que apresenta a organização do artigo), p. 10 da revista (p. 2 do PDF). https://www.comp.nus.edu.sg/~lingtw/papers/tods76.chen.pdf",
       "materia": "Modelagem"
     },
     {
