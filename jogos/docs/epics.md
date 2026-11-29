@@ -108,7 +108,7 @@ Scenario: Professor adiciona uma questão no formato combinado
 
 ### Dúvidas
 
-- Qual valor de `nivel` a turma usa (por exemplo "ensino médio")? [NEEDS CLARIFICATION]
+- ~~Qual valor de `nivel`?~~ Resolvido em 28/11: "ensino médio técnico", nos dois jogos.
 - ~~Quem entra em `autores`?~~ Resolvido em 28/11: Murilo Dias, Caio Chiabai e Arthur Valentim, nos dois jogos.
 - ~~O Snake mantém o `perguntas.js`?~~ Resolvido em 28/11: mantém como está. O banco no formato da plataforma é
   acrescentado ao pacote, com as mesmas questões. Risco: duas cópias das questões; quem editar uma precisa editar a
