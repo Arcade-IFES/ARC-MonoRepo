@@ -132,10 +132,15 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
       return
     }
 
-    const acao = decidirTeclaIdentificacao(event.key, campoAtual)
+    const acao = decidirTeclaIdentificacao(event.key, campoAtual, event.repeat)
     if (acao.tipo === 'nenhuma') return
 
     event.preventDefault()
+
+    if (acao.tipo === 'ignorar') {
+      event.stopPropagation()
+      return
+    }
 
     if (acao.tipo === 'cancelar') {
       onCancelar()
@@ -190,7 +195,7 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
           />
         </label>
 
-        <p>Seu apelido pode aparecer no ranking. Sem identificação, seu placar e voto ainda são salvos.</p>
+        <p>Seu apelido pode aparecer no ranking. Sem identificação, seu placar e o voto, se informado, ainda são salvos.</p>
 
         {erro && (
           <p className="identificacao-erro" role="alert">

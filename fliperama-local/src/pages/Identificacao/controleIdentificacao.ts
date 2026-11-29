@@ -17,12 +17,16 @@ export const ORDEM_CAMPOS: readonly CampoIdentificacao[] = [
 export type AcaoTecladoIdentificacao =
   | { tipo: 'focar'; campo: CampoIdentificacao }
   | { tipo: 'cancelar' }
+  | { tipo: 'ignorar' }
   | { tipo: 'nenhuma' }
 
 export function decidirTeclaIdentificacao(
   tecla: string,
-  campoAtual: CampoIdentificacao
+  campoAtual: CampoIdentificacao,
+  repetida = false
 ): AcaoTecladoIdentificacao {
+  // Esc segurado ao pular o voto não deve cancelar a identificação recém-aberta.
+  if (tecla === 'Escape' && repetida) return { tipo: 'ignorar' }
   if (tecla === 'Escape') return { tipo: 'cancelar' }
 
   const indice = ORDEM_CAMPOS.indexOf(campoAtual)

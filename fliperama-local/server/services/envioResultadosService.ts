@@ -31,10 +31,10 @@ export function formatarPlacar(resultado: ResultadoPartida) {
     jogador: resultado.apelido.trim().toUpperCase().slice(0, 9),
     pontos: resultado.pontuacao,
     ...extrairMetricasDefinidas(resultado),
-    feedback: {
+    ...(resultado.avaliacao !== undefined ? {
+      feedback: { nota: resultado.avaliacao },
       nota: resultado.avaliacao,
-    },
-    nota: resultado.avaliacao,
+    } : {}),
     ...(resultado.jogadoEm ? { jogado_em: resultado.jogadoEm } : {}),
   }
 }

@@ -7,7 +7,7 @@ export type ResultadoPartida = {
   apelido: string
   jogoId: string
   pontuacao: number
-  avaliacao: number
+  avaliacao?: number
   duracao_s?: number
   acertos?: number
   erros?: number
