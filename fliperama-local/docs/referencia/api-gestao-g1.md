@@ -5,8 +5,10 @@
 > Resumo consolidado dos documentos de referência do G1.
 > Fontes: `integracao.md`, `catalogo.md`, `placares.md`, `ranking.md` e `autenticacao.md`.
 
-- Base da API: `https://plataforma-gestao-api.onrender.com/api`
-- Swagger: <https://plataforma-gestao-api.onrender.com/docs>
+- Base da API: `https://recreio-arcade-api.onrender.com/api`
+- Swagger: <https://recreio-arcade-api.onrender.com/docs>
+- No `.env`, `API_G1` recebe o endereço sem `/api`: `https://recreio-arcade-api.onrender.com`, o mesmo do [README](https://github.com/Arcade-IFES/ARC-MonoRepo/blob/main/fliperama-local/README.md) e do `.env.example`.
+- O endereço que este arquivo citava antes, `plataforma-gestao-api.onrender.com`, também respondia em 29/11/2026, mas é outra instalação, com outro catálogo. O token da estação precisa ser da instalação configurada em `API_G1`.
 - CORS: liberado para qualquer origem.
 - Formato padrão de erro (todas as rotas):
 

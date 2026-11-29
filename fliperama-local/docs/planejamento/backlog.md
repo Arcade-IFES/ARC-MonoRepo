@@ -34,37 +34,40 @@
 
 ### Tabela Geral do Backlog
 
-| ID | US/EPIC | Descrição | Importância | Status |
-| --- | --- | --- | --- | --- |
-| EPIC-01 | EPIC | Sincronização e Operação Autônoma Offline | Alta | Em andamento |
-| EPIC-02 | EPIC | Experiência do Jogador e Seleção de Jogos | Alta | Em andamento |
-| EPIC-03 | EPIC | Execução Segura e Captura de Placar | Alta | Em andamento |
-| EPIC-04 | EPIC | Avaliação, Fila de Resultados e Métricas | Média | Pendente |
-| US-01 | US | Sincronizar catálogo de jogos com a API central (download, validação sha256 e extração) | Alta | Em andamento |
-| US-02 | US | Operar offline com jogos armazenados no cache local | Alta | Em andamento |
-| US-03 | US | Reenviar placares pendentes da fila local com idempotência por id_partida | Alta | Em andamento |
-| US-04 | US | Persistir dados em disco com escrita atômica e formato append-only | Alta | Em andamento |
-| US-05 | US | Iniciar direto na tela de atração ao ligar o computador na tomada | Média | Pendente |
-| US-06 | US | Carregar configurações externas (URL da API, token de estação e intervalos) | Alta | Em andamento |
-| US-07 | US | Exibir painel de seleção em grade com capa, nome, autores e controles | Alta | Em andamento |
-| US-08 | US | Identificar jogador por matrícula (12 dígitos) e apelido (até 9 caracteres), com opção anônima | Alta | Em andamento |
-| US-09 | US | Voltar à tela de atração por inatividade no painel e na tela de fim de jogo | Média | Pendente |
-| US-10 | US | Navegar por todo o sistema usando apenas teclado (setas e Enter, foco visual) | Alta | Em andamento |
-| US-11 | US | Exibir mapa de teclas na atração e permitir remapeamento persistente | Média | Pendente |
-| US-12 | US | Manter resolução mínima de 1024×768 (4:3) e contraste legível a 2 metros | Média | Pendente |
-| US-13 | US | Exibir ranking offline combinando partidas locais com ranking oficial sincronizado | Média | Pendente |
-| US-14 | US | Exibir mensagens de erro claras, sem termos técnicos ou códigos HTTP | Média | Em andamento |
-| US-15 | US | Rodar o jogo em tela cheia dentro de iframe isolado (sandbox sem same-origin) | Alta | Concluído |
-| US-16 | US | Capturar placar via postMessage conferindo a origem e o jogo em execução | Alta | Concluído |
-| US-17 | US | Remover iframe e liberar memória RAM ao fim de cada partida | Alta | Em andamento |
-| US-18 | US | Bloquear atalhos de saída do sistema operacional (modo kiosk restrito) | Alta | Pendente |
-| US-19 | US | Enviar ARCADE_INIT sem identificação prévia (mudo false e recordes vazios) | Média | Em andamento |
-| US-20 | US | Encerrar partidas por timeout (15 s para carregar, 5 min de jogo) com log | Média | Pendente |
-| US-21 | US | Alternar mudo global por tecla dedicada e manter estado entre partidas (ARCADE_MUDO) | Média | Pendente |
-| US-22 | US | Coletar nota de 1 a 5 e comentário ao fim da partida, com tecla para pular | Alta | Em andamento |
-| US-23 | US | Salvar histórico de partidas em partidas.jsonl | Alta | Em andamento |
-| US-24 | US | Abrir tela de diagnóstico por atalho reservado de teclas | Baixa | Pendente |
-| US-25 | US | Exportar relatório da sessão em JSON e CSV para alimentar docs/campo.md | Baixa | Pendente |
+Situação em 29/11/2026. O responsável é quem implementou, segundo os commits e PRs deste monorepo e do [repositório anterior](https://github.com/nribjoaovictor/Fliperama-/commits). O travessão indica uma história não implementada ou um épico. "Estação" é a máquina física do pátio.
+
+| ID | US/EPIC | Descrição | Importância | Responsável | Status |
+| --- | --- | --- | --- | --- | --- |
+| EPIC-01 | EPIC | Sincronização e Operação Autônoma Offline | Alta | — | Parcial |
+| EPIC-02 | EPIC | Experiência do Jogador e Seleção de Jogos | Alta | — | Parcial |
+| EPIC-03 | EPIC | Execução Segura e Captura de Placar | Alta | — | Parcial |
+| EPIC-04 | EPIC | Avaliação, Fila de Resultados e Métricas | Média | — | Parcial |
+| US-01 | US | Sincronizar catálogo de jogos com a API central (download, validação sha256 e extração) | Alta | João Victor / César | Concluído (extração em `data/jogos/<id>/`, sem pasta por versão) |
+| US-02 | US | Operar offline com jogos armazenados no cache local | Alta | João Victor / César | Parcial: joga offline; falta o aviso de modo offline |
+| US-03 | US | Reenviar placares pendentes da fila local com idempotência por id_partida | Alta | João Victor / César | Concluído (veja a pendência das rejeitadas) |
+| US-04 | US | Persistir dados em disco com escrita atômica e formato append-only | Alta | César | Implementado; corte de energia não testado na estação |
+| US-05 | US | Iniciar direto na tela de atração ao ligar o computador na tomada | Média | João Victor | Implementado no guia e no `kiosk.sh` (FLIP-3); falta validar na estação |
+| US-06 | US | Carregar configurações externas (URL da API, token de estação e intervalos) | Alta | César | Concluído |
+| US-07 | US | Exibir painel de seleção em grade com capa, nome, autores e controles | Alta | João Victor / César | Parcial: faltam capa, controles e filtro |
+| US-08 | US | Identificar jogador por matrícula (12 dígitos) e apelido (até 9 caracteres), com opção anônima | Alta | João Victor / Matheus / Maycon | Concluído (FLIP-4 e FLIP-6) |
+| US-09 | US | Voltar à tela de atração por inatividade no painel e na tela de fim de jogo | Média | João Victor | Concluído (FLIP-3) |
+| US-10 | US | Navegar por todo o sistema usando apenas teclado (setas e Enter, foco visual) | Alta | João Victor / César / Matheus / Maycon | Implementado no fluxo do jogador; falta validar na estação |
+| US-11 | US | Exibir mapa de teclas na atração e permitir remapeamento persistente | Média | — | Não implementado |
+| US-12 | US | Manter resolução mínima de 1024×768 (4:3) e contraste legível a 2 metros | Média | João Victor / Matheus | Parcial: layout adaptado; falta validar na estação |
+| US-13 | US | Exibir ranking offline combinando partidas locais com ranking oficial sincronizado | Média | César | Concluído |
+| US-14 | US | Exibir mensagens de erro claras, sem termos técnicos ou códigos HTTP | Média | César | Parcial: duas mensagens citam "servidor", e os erros técnicos vão para o console |
+| US-15 | US | Rodar o jogo em tela cheia dentro de iframe isolado (sandbox sem same-origin) | Alta | João Victor / César | Concluído (saída e limpeza na FLIP-2) |
+| US-16 | US | Capturar placar via postMessage conferindo a origem e o jogo em execução | Alta | João Victor / Matheus / César | Concluído |
+| US-17 | US | Remover iframe e liberar memória RAM ao fim de cada partida | Alta | César | Implementado (FLIP-2); memória não medida |
+| US-18 | US | Bloquear atalhos de saída do sistema operacional (modo kiosk restrito) | Alta | João Victor | Implementado (FLIP-3); falta validar na estação |
+| US-19 | US | Enviar ARCADE_INIT sem identificação prévia (mudo false e recordes vazios) | Média | João Victor | Concluído |
+| US-20 | US | Encerrar partidas por timeout (15 s para carregar, 5 min de jogo) com log | Média | César | Concluído (FLIP-2) |
+| US-21 | US | Alternar mudo global por tecla dedicada e manter estado entre partidas (ARCADE_MUDO) | Média | — | Não implementado |
+| US-22 | US | Coletar nota de 1 a 5 e comentário ao fim da partida, com tecla para pular | Alta | João Victor / Matheus | Parcial: nota e pular com Esc (FLIP-5); falta o comentário |
+| US-23 | US | Salvar histórico de partidas em partidas.jsonl | Alta | César | Concluído |
+| US-24 | US | Abrir tela de diagnóstico por atalho reservado de teclas | Baixa | — | Não implementado |
+| US-25 | US | Exportar relatório da sessão em JSON e CSV para alimentar docs/campo.md | Baixa | — | Não implementado |
+| US-26 | US | Bloquear apelidos ofensivos com lista configurável (critério 4 da US-08) | Média | Maycon | Concluído (FLIP-4) |
 
 ---
 
@@ -391,6 +394,8 @@ Coletar votos dos alunos, registrar histórico de partidas em disco e gerar dado
 
 ## 3. Planejamento Geral de Sprints
 
+> Esta tabela e os itens planejados nas seções 4 a 7 mantêm a divisão **original** de tarefas e responsáveis. Nas Sprints 2 a 4, a situação atual e quem implementou cada história estão na tabela da seção 2.
+
 > Distribuição de épicos, histórias e tarefas principais ao longo das quatro sprints da disciplina, alinhadas às entregas E1 a E4.
 
 | Sprint | EPCs | US | Task |
@@ -441,28 +446,28 @@ Sincronizar jogos com a API de Gestão (G1), executar pacotes locais em cache, c
 
 ### Itens Planejados
 
-| EPC | US | Task | Responsável | Status |
+| EPC | US | Task | Responsável planejado | Status |
 | --- | --- | --- | --- | --- |
-| EPIC-01 | US-01 | Consumir `GET /api/jogos`, download condicional e checagem sha256 | João Victor | Em andamento |
-| EPIC-01 | US-02 | Rodar jogos do cache em disco mesmo sem conexão ativa | César | Em andamento |
-| EPIC-01 | US-03 | Criar fila de reenvio em disco com espera crescente e idempotência por `id_partida` | João Victor | Em andamento |
-| EPIC-01 | US-04 | Criar módulo de persistência com escrita atômica e append-only em `partidas.jsonl` | César | Em andamento (fila individual concluída na issue #15) |
-| EPIC-01 | US-06 | Implementar leitura de configuração externa (URL, token de estação) | Maycon | Em andamento |
-| EPIC-02 | US-07 | Desenvolver painel de seleção em React com grade alimentada pelo `catalogo.json` | Matheus | Em andamento |
-| EPIC-02 | US-08 | Implementar tela de identificação por matrícula e apelido | Matheus | Em andamento |
-| EPIC-02 | US-10 | Assegurar navegação 100% por setas e Enter nas telas do frontend | Matheus / João Victor | Em andamento |
-| EPIC-02 | US-14 | Implementar tratamento de erros com mensagens amigáveis de jogador | Maycon | Em andamento |
-| EPIC-03 | US-15 | Servir pacotes locais via Fastify em iframe isolado sem same-origin | João Victor | Concluído |
+| EPIC-01 | US-01 | Consumir `GET /api/jogos`, download condicional e checagem sha256 | João Victor | Concluído (extração em `data/jogos/<id>/`, sem pasta por versão) |
+| EPIC-01 | US-02 | Rodar jogos do cache em disco mesmo sem conexão ativa | César | Parcial: joga offline; falta o aviso de modo offline |
+| EPIC-01 | US-03 | Criar fila de reenvio em disco com espera crescente e idempotência por `id_partida` | João Victor | Concluído (veja a pendência das rejeitadas) |
+| EPIC-01 | US-04 | Criar módulo de persistência com escrita atômica e append-only em `partidas.jsonl` | César | Implementado; corte de energia não testado na estação |
+| EPIC-01 | US-06 | Implementar leitura de configuração externa (URL, token de estação) | Maycon | Concluído |
+| EPIC-02 | US-07 | Desenvolver painel de seleção em React com grade alimentada pelo `catalogo.json` | Matheus | Parcial: faltam capa, controles e filtro |
+| EPIC-02 | US-08 | Implementar tela de identificação por matrícula e apelido | Matheus | Concluído (FLIP-4 e FLIP-6) |
+| EPIC-02 | US-10 | Assegurar navegação 100% por setas e Enter nas telas do frontend | Matheus / João Victor | Implementado no fluxo do jogador; falta validar na estação |
+| EPIC-02 | US-14 | Implementar tratamento de erros com mensagens amigáveis de jogador | Maycon | Parcial: duas mensagens citam "servidor", e os erros técnicos vão para o console |
+| EPIC-03 | US-15 | Servir pacotes locais via Fastify em iframe isolado sem same-origin | João Victor | Concluído (saída e limpeza na FLIP-2) |
 | EPIC-03 | US-16 | Capturar `postMessage`, validar origem e enviar dados para `/api/placares` | João Victor | Concluído |
-| EPIC-03 | US-17 | Remover iframe e liberar memória ao concluir a partida | César | Em andamento |
-| EPIC-03 | US-19 | Enviar mensagem `ARCADE_INIT` para o jogo ao iniciar | João Victor | Em andamento |
+| EPIC-03 | US-17 | Remover iframe e liberar memória ao concluir a partida | César | Implementado (FLIP-2); memória não medida |
+| EPIC-03 | US-19 | Enviar mensagem `ARCADE_INIT` para o jogo ao iniciar | João Victor | Concluído |
 
 ### Critérios de Conclusão
 
-* [ ] Baixar pacotes aprovados, validar hash sha256 e descompactar arquivos no disco
+* [x] Baixar pacotes aprovados, validar hash sha256 e descompactar arquivos no disco
 * [ ] Rodar jogos em cache em modo offline com indicação visual na tela
-* [ ] Transmitir placar recebido para `POST /api/placares` com token da estação
-* [ ] Salvar partidas na fila em disco durante quedas de rede e reenviar sem duplicar registros
+* [x] Transmitir placar recebido para `POST /api/placares` com token da estação
+* [x] Salvar partidas na fila em disco durante quedas de rede e reenviar sem duplicar registros
 * [ ] Preservar integridade de catálogo e histórico após desligamentos da máquina
 
 ### Observações
@@ -479,32 +484,32 @@ Configurar modo kiosk restrito, implementar coleta de votos de 1 a 5, timeouts d
 
 ### Itens Planejados
 
-| EPC | US | Task | Responsável | Status |
+| EPC | US | Task | Responsável planejado | Status |
 | --- | --- | --- | --- | --- |
-| EPIC-01 | US-05 | Configurar inicialização automática do sistema direto na tela de atração (boot) | Maycon | Pendente |
-| EPIC-02 | US-09 | Implementar timeouts de inatividade (60 s no painel, 20 s no fim da partida) | Matheus | Pendente |
-| EPIC-02 | US-11 | Implementar tela de mapa de teclas com remapeamento persistente em `teclas.json` | Matheus | Pendente |
-| EPIC-02 | US-12 | Validar resolução 1024×768 (4:3) e contraste visual no monitor físico do quiosque | Maycon | Pendente |
-| EPIC-02 | US-13 | Implementar ranking offline combinando dados locais com oficial sincronizado | César | Pendente |
-| EPIC-02 | US-26 | Implementar bloqueio de apelidos ofensivos baseado em lista configurável | Maycon | Pendente |
-| EPIC-03 | US-18 | Configurar Chromium em modo kiosk e bloquear atalhos de saída do SO | João Victor | Pendente |
-| EPIC-03 | US-20 | Implementar timeouts de jogo (15 s para carga, 5 min para partida) com log | César | Pendente |
-| EPIC-03 | US-21 | Implementar atalho de mudo global retendo estado e emitindo `ARCADE_MUDO` | Maycon | Pendente |
-| EPIC-04 | US-22 | Implementar tela de voto (1 a 5 estrelas) com tecla para pular e envio à API | Matheus | Pendente |
-| EPIC-04 | US-23 | Estruturar gravação em `partidas.jsonl` e log de eventos de sessão | César | Pendente |
-| EPIC-04 | — | Conduzir teste de campo no pátio (≥ 10 jogadores, ≥ 15 partidas concluídas) | Toda a equipe | Pendente |
+| EPIC-01 | US-05 | Configurar inicialização automática do sistema direto na tela de atração (boot) | Maycon | Implementado no guia e no `kiosk.sh` (FLIP-3); falta validar na estação |
+| EPIC-02 | US-09 | Implementar timeouts de inatividade (60 s no painel, 20 s no fim da partida) | Matheus | Concluído (FLIP-3) |
+| EPIC-02 | US-11 | Implementar tela de mapa de teclas com remapeamento persistente em `teclas.json` | Matheus | Não implementado |
+| EPIC-02 | US-12 | Validar resolução 1024×768 (4:3) e contraste visual no monitor físico do quiosque | Maycon | Parcial: layout adaptado; falta validar na estação |
+| EPIC-02 | US-13 | Implementar ranking offline combinando dados locais com oficial sincronizado | César | Concluído |
+| EPIC-02 | US-26 | Implementar bloqueio de apelidos ofensivos baseado em lista configurável | Maycon | Concluído (FLIP-4) |
+| EPIC-03 | US-18 | Configurar Chromium em modo kiosk e bloquear atalhos de saída do SO | João Victor | Implementado (FLIP-3); falta validar na estação |
+| EPIC-03 | US-20 | Implementar timeouts de jogo (15 s para carga, 5 min para partida) com log | César | Concluído (FLIP-2) |
+| EPIC-03 | US-21 | Implementar atalho de mudo global retendo estado e emitindo `ARCADE_MUDO` | Maycon | Não implementado |
+| EPIC-04 | US-22 | Implementar tela de voto (1 a 5 estrelas) com tecla para pular e envio à API | Matheus | Parcial: nota e pular com Esc (FLIP-5); falta o comentário |
+| EPIC-04 | US-23 | Estruturar gravação em `partidas.jsonl` e log de eventos de sessão | César | Concluído |
+| EPIC-04 | — | Conduzir teste de campo no pátio (≥ 10 jogadores, ≥ 15 partidas concluídas) | Toda a equipe | Não realizado ([relatório](../campo.md)) |
 
 ### Critérios de Conclusão
 
 * [ ] Inicializar o sistema direto na tela de atração sem intervenção de mouse
 * [ ] Bloquear atalhos de saída do sistema operacional (`Alt+F4`, `Ctrl+W`, `Alt+Tab`, etc.)
-* [ ] Coletar nota de 1 a 5 ou permitir pular a avaliação ao fim do jogo
-* [ ] Operar por 60 minutos ininterruptos durante o teste de campo
-* [ ] Consolidar dados de teste no relatório `docs/campo.md`
+* [x] Coletar nota de 1 a 5 ou permitir pular a avaliação ao fim do jogo
+* [ ] Operar por 60 minutos ininterruptos durante o teste de campo (não realizado)
+* [ ] Consolidar dados de teste no relatório `docs/campo.md` (não há dados; o relatório declara isso)
 
 ### Observações
 
-> Teste de campo no pátio planejado entre 06/10 e 16/10 (preferencialmente de 13 a 16 de outubro de 2026).
+> O teste de campo estava planejado para o período de 06/10 a 16/10/2026 e não foi realizado. Veja o [relatório de campo](../campo.md).
 
 ---
 
@@ -516,25 +521,25 @@ Construir tela de diagnóstico, exportar dados da sessão, implementar os três 
 
 ### Itens Planejados
 
-| EPC | US | Task | Responsável | Status |
+| EPC | US | Task | Responsável planejado | Status |
 | --- | --- | --- | --- | --- |
-| EPIC-04 | US-24 | Desenvolver tela de diagnóstico por combinação de teclas reservada | Matheus / Maycon | Pendente |
-| EPIC-04 | US-25 | Desenvolver rotina de exportação da sessão em formatos JSON e CSV | César | Pendente |
-| — | — | Implementar Ajuste de Campo #1 (definido pós-teste de campo) | João Victor | Pendente |
-| — | — | Implementar Ajuste de Campo #2 (definido pós-teste de campo) | Matheus | Pendente |
-| — | — | Implementar Ajuste de Campo #3 (definido pós-teste de campo) | César / Maycon | Pendente |
-| — | — | Consolidar documentação final e encerramento de pendências | Toda a equipe | Pendente |
+| EPIC-04 | US-24 | Desenvolver tela de diagnóstico por combinação de teclas reservada | Matheus / Maycon | Não implementado |
+| EPIC-04 | US-25 | Desenvolver rotina de exportação da sessão em formatos JSON e CSV | César | Não implementado |
+| — | — | Implementar o ajuste #1 (planejado para depois do teste de campo) | João Victor | Concluído (FLIP-2, César); origem interna, sem teste de campo |
+| — | — | Implementar o ajuste #2 (planejado para depois do teste de campo) | Matheus | Concluído (FLIP-4, Maycon); origem interna, sem teste de campo |
+| — | — | Implementar o ajuste #3 (planejado para depois do teste de campo) | César / Maycon | Concluído (FLIP-6, Maycon); origem interna, sem teste de campo |
+| — | — | Consolidar documentação final e encerramento de pendências | Toda a equipe | Documentação na FLIP-7; pendências na seção 10 |
 
 ### Critérios de Conclusão
 
 * [ ] Exibir conectividade, última sincronização, fila e uso de disco na tela de diagnóstico
 * [ ] Exportar relatórios em JSON e CSV com dados consolidados das partidas
-* [ ] Aplicar e testar as três melhorias sugeridas pelos alunos no pátio
+* [ ] Aplicar e testar as três melhorias sugeridas pelos alunos no pátio (sem teste no pátio, os três ajustes tiveram origem interna)
 * [ ] Entregar documentação final e código validados
 
 ### Observações
 
-> Os três ajustes de campo serão definidos após a análise dos dados coletados na Sprint 3.
+> Os três ajustes entregues são a FLIP-2, a FLIP-4 e a FLIP-6. Eles vieram de defeitos e pendências internas. Veja o [relatório de campo](../campo.md).
 
 ---
 
@@ -545,10 +550,10 @@ Construir tela de diagnóstico, exportar dados da sessão, implementar os três 
 | Atributos de sandbox bloquearem comunicação postMessage com o iframe | Dependência técnica | Alto | Testar combinações de sandbox sem `allow-same-origin` mantendo troca de mensagens |
 | Falha de conexão no envio de placares ao servidor central | Dependência externa | Alto | Gravar partidas em arquivos individuais na fila local com reenvio idempotente por `id_partida` |
 | Queda de energia repentina corromper arquivos | Risco operacional | Alto | Usar arquivo temporário com renomeação atômica e formato append-only (`.jsonl`) |
-| Poucos jogadores no teste de campo do pátio | Risco de validação | Médio | Marcar teste em dias movimentados (13 a 16/10) e organizar escala entre os integrantes |
-| Jogo travar em tela preta ou durar tempo excessivo | Risco de uso | Médio | Adotar timeouts automáticos (15 s para carregar, 5 min de partida) com retorno ao painel |
-| Falha física de tecla durante o uso no pátio | Risco de hardware | Médio | Manter tela de mapa e suporte a remapeamento persistente em `teclas.json` |
-| Partidas de jogos do Fallback Local rejeitadas com `404` antes da aprovação do jogo na API nunca chegam ao ranking oficial, pois nada devolve `data/rejeitadas/` à fila | Pendência técnica | Médio | Decidir se as partidas de `data/rejeitadas/` devem voltar à fila quando o jogo passar a constar no Catálogo Oficial |
+| Poucos jogadores no teste de campo do pátio | Risco de validação | Médio | O teste não foi realizado ([relatório de campo](../campo.md)) |
+| Jogo travar em tela preta ou durar tempo excessivo | Risco de uso | Médio | Resolvido na FLIP-2: limites de 15 s para carregar e 5 min de partida, com retorno ao catálogo |
+| Falha física de tecla durante o uso no pátio | Risco de hardware | Médio | Sem mitigação no código: o remapeamento não foi implementado (seção 10) |
+| Partidas de jogos do Fallback Local rejeitadas com `404` antes da aprovação do jogo na API nunca chegam ao ranking oficial, pois nada devolve `data/rejeitadas/` à fila | Pendência técnica | Médio | Fora da Entrega 4 (seção 10). Decidir se as partidas de `data/rejeitadas/` devem voltar à fila quando o jogo passar a constar no Catálogo Oficial |
 
 ---
 
@@ -559,14 +564,34 @@ Construir tela de diagnóstico, exportar dados da sessão, implementar os três 
 * Protótipo navegável das 7 telas concluído no Figma Maker (Entrega E1).
 * Viabilidade de execução em iframe sandbox com captura de postMessage comprovada em código.
 * Servidor Fastify estruturado com rotas locais de suporte ao quiosque.
-* Mapeamento dos 26 requisitos funcionais (RF-L01 a RF-L26) em 25 histórias de usuário.
+* Mapeamento dos 26 requisitos funcionais (RF-L01 a RF-L26) em 26 histórias de usuário. A US-26 detalha o critério 4 da US-08.
 
-### O que precisa ser replanejado
+### O que ficou pendente
 
-* Teste da fila offline com oscilações forçadas de rede junto à API do G1.
-* Fechamento da lista de palavras bloqueadas para apelidos antes do teste no pátio.
+* As pendências da seção 10 e as verificações na estação física.
 
 ### Próximos passos
 
-* Finalizar o sincronizador de pacotes com conferência de hash sha256.
-* Validar o fluxo completo da Entrega E2 (sincronizar, rodar, pontuar e reenviar offline).
+* Fazer as verificações da [preparação da máquina, seção 9](../ambiente-demo.md).
+* Decidir com o G3 o destino das pendências da seção 10.
+
+---
+
+## 10. Pendências fora da Entrega 4
+
+| Pendência | Situação | Por que ficou fora |
+| --- | --- | --- |
+| Reprocessar placares rejeitados com 404 ([ex-#24](https://github.com/Arcade-IFES/Fliperama-/issues/24), US-03) | Os arquivos ficam em `data/rejeitadas/`, e nada os devolve à fila | Linha de corte da E4: domingo às 18h |
+| `T011` da antiga spec 003 | Os limites de matrícula e apelido estão no [README](https://github.com/Arcade-IFES/ARC-MonoRepo/blob/main/fliperama-local/README.md). Não há registro de que o roteiro do `quickstart.md` tenha sido conferido | O README entrou na FLIP-7. O roteiro exige conferência manual |
+| Identificação sem tempo limite de inatividade (RF-L09) | A tela espera até o jogador salvar ou sair | A FLIP-3 deixou essa tela fora do escopo |
+| Os 20 s no resultado descartam o placar | O fliperama volta à atração sem salvar como `ANON` | A FLIP-3 pedia o retorno com limpeza dos dados da sessão e não previa salvar o placar |
+| Bloqueio de atalhos (RF-L12) | A página só cobre `Ctrl+W` e `F11`, quando recebe a tecla. O bloqueio efetivo depende do xbindkeys em X11. Outras variantes não são capturadas | A FLIP-3 dividiu a proteção entre a página e a sessão gráfica. Falta testar na estação |
+| Exportar relatório em JSON e CSV (RF-L25, US-25) | Não implementado | A exportação ficou fora do escopo da FLIP-3 e não teve issue própria na E4 |
+| Workspace do Multica `fliperama-local` (prefixo FLIP), em vez do workspace único `ARC` da turma | O G3 usou um workspace separado | **Motivo pendente de confirmação pelo G3**, sem registro no repositório ou nas issues |
+| URLs da API do G1 | O README, o `.env.example` e a [referência da API](../referencia/api-gestao-g1.md) agora usam `recreio-arcade-api.onrender.com`. O endereço antigo, `plataforma-gestao-api.onrender.com`, é outra instalação e ainda respondia em 29/11/2026 | A documentação foi alinhada na FLIP-7. Falta o G1 confirmar qual é a instalação oficial |
+| Os jogos não abrem com `npm run start:local` ou `npm run start:integrado` num clone limpo | O Vite procura os jogos em `public/jogos/`, e o servidor grava em `data/jogos/`. O modo com `MODO_KIOSK=1` não tem esse problema | Encontrado na FLIP-7, que não altera código. O README explica como jogar |
+| Mapa de teclas, diagnóstico e mudo global (RF-L13, RF-L21 e RF-L23) | Não implementados | Não tiveram issue própria na E4 |
+| Capa, controles e filtro no catálogo, aviso de modo offline e comentário no voto (RF-L02, RF-L03 e RF-L07) | Não implementados | O comentário ficou fora do escopo da FLIP-5. Os demais não tiveram issue própria na E4 |
+| Restante do log de sessão (RNF-L08) | Não registra início e fim de partida, sincronização e falhas de envio | A FLIP-2 deixou início, fim e falhas de sincronização fora do escopo. Os demais não tiveram issue própria na E4 |
+| Matrícula gravada no disco (RNF-L10) | A matrícula, se informada, fica nos arquivos de `data/fila/`, `data/enviadas/` e `data/rejeitadas/` e não vai para a API. O RNF-L10 pede para não armazenar matrícula, e a US-08 pede para coletá-la | A divergência entre os requisitos não teve issue própria na E4 |
+| Instalação com um único comando (RNF-L09) | A instalação da estação é manual | Está nos riscos aceitos do [guia da máquina](../ambiente-demo.md) |
