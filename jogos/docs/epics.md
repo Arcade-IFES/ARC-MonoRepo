@@ -35,8 +35,11 @@ manual, porque o manifesto e o banco de questões seguem o contrato comum.
 - RN-01: O pacote tem na raiz `index.html`, `game.json` e o banco de questões.
 - RN-02: O manifesto tem os campos `id`, `nome`, `versao`, `autores`, `descricao`, `controles`, `entrada`, `capa`,
   `classico_referencia`, `mecanica`, `tema`, `nivel` e `questoes`.
-- RN-03: O banco tem `tema`, `nivel` e `questoes`. Cada questão tem `id`, `enunciado`, `alternativas`, `correta`,
-  `explicacao` e `fonte`.
+- RN-03: O banco tem `tema`, `nivel` (iguais aos do manifesto) e `questoes`. Cada questão tem `id` (texto único,
+  como `q1`), `enunciado`, `alternativas` (pelo menos duas), `correta` (índice a partir de 0), `explicacao` e
+  `fonte`. O jogo lê esse arquivo; não basta renomear campos se o código continuar no formato antigo.
+- RN-03a: Formato completo, tipos e checklist em `jogos/docs/referencia/contrato-submissao-recreio-arcade.md`
+  (contrato do portal G1 e do fliperama G3).
 - RN-04: Questão sem fonte é reprovada.
 - RN-05: O banco tem pelo menos 20 questões, sorteadas sem repetir na partida.
 - RN-06: Mudar o formato do pacote não pode mudar o que o jogador vê nem a jogabilidade.
