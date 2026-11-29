@@ -1652,15 +1652,46 @@ teste("nenhum <link> ou @import aponta para fora do pacote", () => {
   igual(fora, [], "fora do pacote");
 });
 
-function rodarTestes(){
+/* US-04 (RJ-18): nada de placar, iniciais ou mudo no navegador */
+const chavesOrbita = () => Object.keys(localStorage).filter(k => k.startsWith("orbita_"));
+function limparChavesOrbita(){ chavesOrbita().forEach(k => localStorage.removeItem(k)); }
+
+teste("ranking.gravar() e ranking.carregar() devolvem a lista na mesma sessão", async () => {
+  const antes = await ranking.carregar();
+  const lista = [{ n:"AAA", s:900, w:3, a:50, q:"1/2", d:"2026-11-29" }, { n:"BBB", s:400, w:2, a:40, q:"0/1", d:"2026-11-29" }];
+  try{
+    await ranking.gravar(lista);
+    igual(await ranking.carregar(), lista);
+  } finally { await ranking.gravar(antes); }
+});
+
+teste("ranking.gravar() não deixa chave orbita_ no localStorage", async () => {
+  limparChavesOrbita();
+  const antes = await ranking.carregar();
+  try{
+    await ranking.gravar([{ n:"AAA", s:900, w:3, a:50, q:"1/2", d:"2026-11-29" }]);
+    igual(chavesOrbita(), [], "chaves");
+  } finally { await ranking.gravar(antes); limparChavesOrbita(); }
+});
+
+teste("ligar e desligar o som não grava orbita_mudo", () => {
+  limparChavesOrbita();
+  try{
+    alternarSom(); alternarSom();
+    igual(localStorage.getItem("orbita_mudo"), null, "orbita_mudo");
+  } finally { limparChavesOrbita(); }
+});
+
+async function rodarTestes(){
   const caixa = document.createElement("pre");
   caixa.style.cssText = "position:fixed;inset:10px;z-index:99;overflow:auto;background:#08031a;color:#f3ecff;" +
     "border:2px solid #3ff0ff;border-radius:10px;padding:14px;font:13px/1.6 monospace;white-space:pre-wrap";
   let falhas = 0;
-  const linhas = TESTES.map(t => {
-    try{ t.fn(); console.log("ok", t.nome); return "ok      " + t.nome; }
-    catch(e){ falhas++; console.error("falhou", t.nome, e.message); return "falhou  " + t.nome + " — " + e.message; }
-  });
+  const linhas = [];
+  for(const t of TESTES){
+    try{ await t.fn(); console.log("ok", t.nome); linhas.push("ok      " + t.nome); }
+    catch(e){ falhas++; console.error("falhou", t.nome, e.message); linhas.push("falhou  " + t.nome + " — " + e.message); }
+  }
   caixa.textContent = "AUTOTESTE — " + (TESTES.length - falhas) + " de " + TESTES.length + " ok\n\n" + linhas.join("\n");
   document.body.appendChild(caixa);
 }
