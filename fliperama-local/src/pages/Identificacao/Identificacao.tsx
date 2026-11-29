@@ -3,9 +3,11 @@ import { buscarApelidosBloqueados } from '../../service/apiLocal'
 import { MENSAGEM_APELIDO_BLOQUEADO } from '../../service/validarApelido'
 import {
   decidirEnvioIdentificacao,
+  decidirSalvamentoAnonimo,
   decidirTeclaIdentificacao,
   deveIgnorarEnterAbertura,
   deveIgnorarRepeticao,
+  deveIgnorarRetornoVerificacao,
   MENSAGEM_CONFIG_INDISPONIVEL,
   type CampoIdentificacao,
 } from './controleIdentificacao'
@@ -24,14 +26,17 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
   const [erro, setErro] = useState('')
   const [carregando, setCarregando] = useState(false)
   const [salvando, setSalvando] = useState(false)
+  const [falhaEnvio, setFalhaEnvio] = useState(false)
   const [campoAtual, setCampoAtual] = useState<CampoIdentificacao>('apelido')
 
   const carregandoRef = useRef(false)
   const salvandoRef = useRef(false)
+  const geracaoVerificacaoRef = useRef(0)
   const matriculaRef = useRef<HTMLInputElement>(null)
   const apelidoRef = useRef<HTMLInputElement>(null)
   const salvarRef = useRef<HTMLButtonElement>(null)
   const anonimoRef = useRef<HTMLButtonElement>(null)
+  const voltarRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     let ativo = true
@@ -53,7 +58,8 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
     if (campo === 'matricula') matriculaRef.current?.focus()
     else if (campo === 'apelido') apelidoRef.current?.focus()
     else if (campo === 'salvar') salvarRef.current?.focus()
-    else anonimoRef.current?.focus()
+    else if (campo === 'anonimo') anonimoRef.current?.focus()
+    else voltarRef.current?.focus()
 
     setCampoAtual(campo)
   }
@@ -63,7 +69,9 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
 
     salvandoRef.current = true
     setSalvando(true)
+    setFalhaEnvio(false)
     setErro('')
+    focarCampo('apelido')
 
     try {
       await onContinuar(matriculaPartida, apelidoPartida)
@@ -73,11 +81,30 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
           ? MENSAGEM_APELIDO_BLOQUEADO
           : 'Não foi possível salvar a partida. Verifique o servidor e tente novamente.'
       )
+      setFalhaEnvio(true)
       focarCampo('apelido')
     } finally {
       salvandoRef.current = false
       setSalvando(false)
     }
+  }
+
+  function salvarAnonimo() {
+    const acao = decidirSalvamentoAnonimo({
+      salvando: salvandoRef.current,
+      verificando: carregandoRef.current,
+      geracaoVerificacao: geracaoVerificacaoRef.current,
+    })
+
+    if (acao.tipo === 'nenhuma') return
+
+    geracaoVerificacaoRef.current = acao.geracaoVerificacao
+    if (acao.cancelarVerificacao) {
+      carregandoRef.current = false
+      setCarregando(false)
+    }
+
+    void salvar('', 'ANON')
   }
 
   async function Confirmar() {
@@ -87,22 +114,32 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
     let acao = decidirEnvioIdentificacao({ apelido, matricula, palavrasBloqueadas: lista })
 
     if (acao.tipo === 'reverificar') {
+      const geracao = geracaoVerificacaoRef.current
       carregandoRef.current = true
       setCarregando(true)
       setErro('')
+      focarCampo('apelido')
 
+      let listaVerificada: string[]
       try {
-        lista = await buscarApelidosBloqueados()
-        setPalavrasBloqueadas(lista)
+        listaVerificada = await buscarApelidosBloqueados()
       } catch {
-        setErro(MENSAGEM_CONFIG_INDISPONIVEL)
-        focarCampo('apelido')
+        if (!deveIgnorarRetornoVerificacao(geracaoVerificacaoRef.current, geracao)) {
+          setErro(MENSAGEM_CONFIG_INDISPONIVEL)
+          focarCampo('apelido')
+        }
         return
       } finally {
-        carregandoRef.current = false
-        setCarregando(false)
+        if (!deveIgnorarRetornoVerificacao(geracaoVerificacaoRef.current, geracao)) {
+          carregandoRef.current = false
+          setCarregando(false)
+        }
       }
 
+      if (deveIgnorarRetornoVerificacao(geracaoVerificacaoRef.current, geracao)) return
+
+      lista = listaVerificada
+      setPalavrasBloqueadas(lista)
       acao = decidirEnvioIdentificacao({ apelido, matricula, palavrasBloqueadas: lista })
     }
 
@@ -132,18 +169,16 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
       return
     }
 
-    const acao = decidirTeclaIdentificacao(event.key, campoAtual, event.repeat)
+    const acao = decidirTeclaIdentificacao(event.key, campoAtual, event.repeat, falhaEnvio && !salvando)
     if (acao.tipo === 'nenhuma') return
 
     event.preventDefault()
+    event.stopPropagation()
 
-    if (acao.tipo === 'ignorar') {
-      event.stopPropagation()
-      return
-    }
+    if (acao.tipo === 'ignorar') return
 
-    if (acao.tipo === 'cancelar') {
-      onCancelar()
+    if (acao.tipo === 'salvar-anon') {
+      salvarAnonimo()
       return
     }
 
@@ -207,7 +242,7 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
           ref={salvarRef}
           type="submit"
           onFocus={() => setCampoAtual('salvar')}
-          disabled={salvando || carregando}
+          aria-disabled={salvando || carregando}
         >
           {carregando ? 'VERIFICANDO...' : salvando ? 'SALVANDO...' : 'SALVAR PARTIDA'}
         </button>
@@ -218,13 +253,25 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
         type="button"
         className="identificacao-anonimo"
         onFocus={() => setCampoAtual('anonimo')}
-        onClick={() => void salvar('', 'ANON')}
-        disabled={salvando}
+        onClick={salvarAnonimo}
+        aria-disabled={salvando}
       >
         JOGAR SEM IDENTIFICAÇÃO
       </button>
 
-      <p className="identificacao-teclas">[ ↑ ↓ ] ESCOLHER CAMPO  [ ENTER ] CONFIRMAR  [ ESC ] VOLTAR</p>
+      {falhaEnvio && !salvando && (
+        <button
+          ref={voltarRef}
+          type="button"
+          className="identificacao-anonimo"
+          onFocus={() => setCampoAtual('voltar')}
+          onClick={onCancelar}
+        >
+          VOLTAR SEM SALVAR
+        </button>
+      )}
+
+      <p className="identificacao-teclas">[ ↑ ↓ ] ESCOLHER CAMPO  [ ENTER ] CONFIRMAR  [ ESC ] SALVAR ANON</p>
     </main>
   )
 }

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { deveIgnorarTeclaAtracao } from './controleAtracao'
 import './Atracao.css'
 
 type AtracaoProps = {
@@ -11,7 +12,8 @@ type AtracaoProps = {
 
 function Atracao({ onContinuar }: AtracaoProps) {
   useEffect(() => {
-    function aoPressionarTecla() {
+    function aoPressionarTecla(event: KeyboardEvent) {
+      if (deveIgnorarTeclaAtracao(event.repeat)) return
       onContinuar()
     }
 

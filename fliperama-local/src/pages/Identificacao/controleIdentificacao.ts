@@ -5,38 +5,41 @@ export const MENSAGEM_CONFIG_INDISPONIVEL =
   'Não foi possível carregar a lista de apelidos. Tente novamente.'
 export const JANELA_ENTER_ABERTURA_MS = 200
 
-export type CampoIdentificacao = 'matricula' | 'apelido' | 'salvar' | 'anonimo'
+export type CampoIdentificacao = 'matricula' | 'apelido' | 'salvar' | 'anonimo' | 'voltar'
 
 export const ORDEM_CAMPOS: readonly CampoIdentificacao[] = [
   'matricula',
   'apelido',
   'salvar',
   'anonimo',
+  'voltar',
 ]
 
 export type AcaoTecladoIdentificacao =
   | { tipo: 'focar'; campo: CampoIdentificacao }
-  | { tipo: 'cancelar' }
   | { tipo: 'ignorar' }
+  | { tipo: 'salvar-anon' }
   | { tipo: 'nenhuma' }
 
 export function decidirTeclaIdentificacao(
   tecla: string,
   campoAtual: CampoIdentificacao,
-  repetida = false
+  repetida = false,
+  podeVoltar = false
 ): AcaoTecladoIdentificacao {
   // Esc segurado ao pular o voto não deve cancelar a identificação recém-aberta.
   if (tecla === 'Escape' && repetida) return { tipo: 'ignorar' }
-  if (tecla === 'Escape') return { tipo: 'cancelar' }
+  if (tecla === 'Escape') return { tipo: 'salvar-anon' }
 
-  const indice = ORDEM_CAMPOS.indexOf(campoAtual)
+  const campos = podeVoltar ? ORDEM_CAMPOS : ORDEM_CAMPOS.slice(0, -1)
+  const indice = campos.indexOf(campoAtual)
   if (indice < 0) return { tipo: 'nenhuma' }
 
   if (tecla === 'ArrowDown') {
-    return { tipo: 'focar', campo: ORDEM_CAMPOS[Math.min(indice + 1, ORDEM_CAMPOS.length - 1)] }
+    return { tipo: 'focar', campo: campos[Math.min(indice + 1, campos.length - 1)] }
   }
   if (tecla === 'ArrowUp') {
-    return { tipo: 'focar', campo: ORDEM_CAMPOS[Math.max(indice - 1, 0)] }
+    return { tipo: 'focar', campo: campos[Math.max(indice - 1, 0)] }
   }
 
   return { tipo: 'nenhuma' }
@@ -89,4 +92,33 @@ export function decidirEnvioIdentificacao(entrada: {
     matricula: validacao.apelido === 'ANON' ? '' : entrada.matricula,
     apelido: validacao.apelido,
   }
+}
+
+export type EstadoSalvamentoAnonimo = {
+  salvando: boolean
+  verificando: boolean
+  geracaoVerificacao: number
+}
+
+export type AcaoSalvamentoAnonimo =
+  | { tipo: 'nenhuma' }
+  | { tipo: 'salvar-anon'; geracaoVerificacao: number; cancelarVerificacao: boolean }
+
+export function decidirSalvamentoAnonimo(
+  estado: EstadoSalvamentoAnonimo
+): AcaoSalvamentoAnonimo {
+  if (estado.salvando) return { tipo: 'nenhuma' }
+
+  return {
+    tipo: 'salvar-anon',
+    geracaoVerificacao: estado.geracaoVerificacao + 1,
+    cancelarVerificacao: estado.verificando,
+  }
+}
+
+export function deveIgnorarRetornoVerificacao(
+  geracaoAtual: number,
+  geracaoIniciada: number
+): boolean {
+  return geracaoAtual !== geracaoIniciada
 }
