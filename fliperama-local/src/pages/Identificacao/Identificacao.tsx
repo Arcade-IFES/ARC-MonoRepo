@@ -3,9 +3,11 @@ import { buscarApelidosBloqueados } from '../../service/apiLocal'
 import { MENSAGEM_APELIDO_BLOQUEADO } from '../../service/validarApelido'
 import {
   decidirEnvioIdentificacao,
+  decidirSalvamentoAnonimo,
   decidirTeclaIdentificacao,
   deveIgnorarEnterAbertura,
   deveIgnorarRepeticao,
+  deveIgnorarRetornoVerificacao,
   MENSAGEM_CONFIG_INDISPONIVEL,
   type CampoIdentificacao,
 } from './controleIdentificacao'
@@ -13,11 +15,10 @@ import './Identificacao.css'
 
 type identificacaoProps = {
   onContinuar: (matricula: string, apelido: string) => Promise<void>
-  onCancelar: () => void
   obterAberturaMs: () => number
 }
 
-function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificacaoProps) {
+function Identificacao({ onContinuar, obterAberturaMs }: identificacaoProps) {
   const [matricula, setMatricula] = useState('')
   const [apelido, setApelido] = useState('')
   const [palavrasBloqueadas, setPalavrasBloqueadas] = useState<string[] | null>(null)
@@ -28,6 +29,7 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
 
   const carregandoRef = useRef(false)
   const salvandoRef = useRef(false)
+  const geracaoVerificacaoRef = useRef(0)
   const matriculaRef = useRef<HTMLInputElement>(null)
   const apelidoRef = useRef<HTMLInputElement>(null)
   const salvarRef = useRef<HTMLButtonElement>(null)
@@ -80,6 +82,24 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
     }
   }
 
+  function salvarAnonimo() {
+    const acao = decidirSalvamentoAnonimo({
+      salvando: salvandoRef.current,
+      verificando: carregandoRef.current,
+      geracaoVerificacao: geracaoVerificacaoRef.current,
+    })
+
+    if (acao.tipo === 'nenhuma') return
+
+    geracaoVerificacaoRef.current = acao.geracaoVerificacao
+    if (acao.cancelarVerificacao) {
+      carregandoRef.current = false
+      setCarregando(false)
+    }
+
+    void salvar('', 'ANON')
+  }
+
   async function Confirmar() {
     if (salvandoRef.current || carregandoRef.current) return
 
@@ -87,22 +107,31 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
     let acao = decidirEnvioIdentificacao({ apelido, matricula, palavrasBloqueadas: lista })
 
     if (acao.tipo === 'reverificar') {
+      const geracao = geracaoVerificacaoRef.current
       carregandoRef.current = true
       setCarregando(true)
       setErro('')
 
+      let listaVerificada: string[]
       try {
-        lista = await buscarApelidosBloqueados()
-        setPalavrasBloqueadas(lista)
+        listaVerificada = await buscarApelidosBloqueados()
       } catch {
-        setErro(MENSAGEM_CONFIG_INDISPONIVEL)
-        focarCampo('apelido')
+        if (!deveIgnorarRetornoVerificacao(geracaoVerificacaoRef.current, geracao)) {
+          setErro(MENSAGEM_CONFIG_INDISPONIVEL)
+          focarCampo('apelido')
+        }
         return
       } finally {
-        carregandoRef.current = false
-        setCarregando(false)
+        if (!deveIgnorarRetornoVerificacao(geracaoVerificacaoRef.current, geracao)) {
+          carregandoRef.current = false
+          setCarregando(false)
+        }
       }
 
+      if (deveIgnorarRetornoVerificacao(geracaoVerificacaoRef.current, geracao)) return
+
+      lista = listaVerificada
+      setPalavrasBloqueadas(lista)
       acao = decidirEnvioIdentificacao({ apelido, matricula, palavrasBloqueadas: lista })
     }
 
@@ -136,9 +165,10 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
     if (acao.tipo === 'nenhuma') return
 
     event.preventDefault()
+    event.stopPropagation()
 
-    if (acao.tipo === 'cancelar') {
-      onCancelar()
+    if (acao.tipo === 'salvar-anon') {
+      salvarAnonimo()
       return
     }
 
@@ -213,13 +243,13 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
         type="button"
         className="identificacao-anonimo"
         onFocus={() => setCampoAtual('anonimo')}
-        onClick={() => void salvar('', 'ANON')}
+        onClick={salvarAnonimo}
         disabled={salvando}
       >
         JOGAR SEM IDENTIFICAÇÃO
       </button>
 
-      <p className="identificacao-teclas">[ ↑ ↓ ] ESCOLHER CAMPO  [ ENTER ] CONFIRMAR  [ ESC ] VOLTAR</p>
+      <p className="identificacao-teclas">[ ↑ ↓ ] ESCOLHER CAMPO  [ ENTER ] CONFIRMAR  [ ESC ] SALVAR ANON</p>
     </main>
   )
 }

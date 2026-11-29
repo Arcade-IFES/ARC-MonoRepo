@@ -2,9 +2,11 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   decidirEnvioIdentificacao,
+  decidirSalvamentoAnonimo,
   decidirTeclaIdentificacao,
   deveIgnorarEnterAbertura,
   deveIgnorarRepeticao,
+  deveIgnorarRetornoVerificacao,
   JANELA_ENTER_ABERTURA_MS,
   MENSAGEM_CONFIG_INDISPONIVEL,
   MENSAGEM_MATRICULA_INVALIDA,
@@ -78,7 +80,7 @@ test('MENSAGEM_CONFIG_INDISPONIVEL orienta nova tentativa sem termo técnico', (
   assert.equal(MENSAGEM_CONFIG_INDISPONIVEL, 'Não foi possível carregar a lista de apelidos. Tente novamente.')
 })
 
-test('decidirTeclaIdentificacao percorre os campos com setas e cancela com Esc', () => {
+test('decidirTeclaIdentificacao percorre os campos com setas e salva ANON com Esc', () => {
   assert.deepEqual(decidirTeclaIdentificacao('ArrowDown', 'apelido'), {
     tipo: 'focar',
     campo: 'salvar',
@@ -99,7 +101,7 @@ test('decidirTeclaIdentificacao percorre os campos com setas e cancela com Esc',
     tipo: 'focar',
     campo: 'matricula',
   })
-  assert.deepEqual(decidirTeclaIdentificacao('Escape', 'anonimo'), { tipo: 'cancelar' })
+  assert.deepEqual(decidirTeclaIdentificacao('Escape', 'anonimo'), { tipo: 'salvar-anon' })
   assert.deepEqual(decidirTeclaIdentificacao('Enter', 'apelido'), { tipo: 'nenhuma' })
 })
 
@@ -113,4 +115,30 @@ test('deveIgnorarEnterAbertura cobre o Enter herdado da tela anterior', () => {
 test('deveIgnorarRepeticao identifica Enter segurado', () => {
   assert.equal(deveIgnorarRepeticao(true), true)
   assert.equal(deveIgnorarRepeticao(false), false)
+})
+
+test('decidirSalvamentoAnonimo salva e invalida a verificação em andamento', () => {
+  assert.deepEqual(
+    decidirSalvamentoAnonimo({ salvando: false, verificando: true, geracaoVerificacao: 3 }),
+    { tipo: 'salvar-anon', geracaoVerificacao: 4, cancelarVerificacao: true }
+  )
+})
+
+test('decidirSalvamentoAnonimo salva sem verificação pendente', () => {
+  assert.deepEqual(
+    decidirSalvamentoAnonimo({ salvando: false, verificando: false, geracaoVerificacao: 0 }),
+    { tipo: 'salvar-anon', geracaoVerificacao: 1, cancelarVerificacao: false }
+  )
+})
+
+test('decidirSalvamentoAnonimo não salva de novo enquanto já salva', () => {
+  assert.deepEqual(
+    decidirSalvamentoAnonimo({ salvando: true, verificando: true, geracaoVerificacao: 2 }),
+    { tipo: 'nenhuma' }
+  )
+})
+
+test('deveIgnorarRetornoVerificacao descarta resposta de verificação cancelada', () => {
+  assert.equal(deveIgnorarRetornoVerificacao(4, 3), true)
+  assert.equal(deveIgnorarRetornoVerificacao(3, 3), false)
 })

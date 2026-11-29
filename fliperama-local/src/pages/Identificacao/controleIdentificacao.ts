@@ -16,14 +16,14 @@ export const ORDEM_CAMPOS: readonly CampoIdentificacao[] = [
 
 export type AcaoTecladoIdentificacao =
   | { tipo: 'focar'; campo: CampoIdentificacao }
-  | { tipo: 'cancelar' }
+  | { tipo: 'salvar-anon' }
   | { tipo: 'nenhuma' }
 
 export function decidirTeclaIdentificacao(
   tecla: string,
   campoAtual: CampoIdentificacao
 ): AcaoTecladoIdentificacao {
-  if (tecla === 'Escape') return { tipo: 'cancelar' }
+  if (tecla === 'Escape') return { tipo: 'salvar-anon' }
 
   const indice = ORDEM_CAMPOS.indexOf(campoAtual)
   if (indice < 0) return { tipo: 'nenhuma' }
@@ -85,4 +85,33 @@ export function decidirEnvioIdentificacao(entrada: {
     matricula: validacao.apelido === 'ANON' ? '' : entrada.matricula,
     apelido: validacao.apelido,
   }
+}
+
+export type EstadoSalvamentoAnonimo = {
+  salvando: boolean
+  verificando: boolean
+  geracaoVerificacao: number
+}
+
+export type AcaoSalvamentoAnonimo =
+  | { tipo: 'nenhuma' }
+  | { tipo: 'salvar-anon'; geracaoVerificacao: number; cancelarVerificacao: boolean }
+
+export function decidirSalvamentoAnonimo(
+  estado: EstadoSalvamentoAnonimo
+): AcaoSalvamentoAnonimo {
+  if (estado.salvando) return { tipo: 'nenhuma' }
+
+  return {
+    tipo: 'salvar-anon',
+    geracaoVerificacao: estado.geracaoVerificacao + 1,
+    cancelarVerificacao: estado.verificando,
+  }
+}
+
+export function deveIgnorarRetornoVerificacao(
+  geracaoAtual: number,
+  geracaoIniciada: number
+): boolean {
+  return geracaoAtual !== geracaoIniciada
 }
