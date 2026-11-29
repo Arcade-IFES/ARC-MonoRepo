@@ -9,6 +9,7 @@ import { JogosErro } from './JogosErro'
 import {
   INSTRUCAO_CATALOGO_ERRO,
   INSTRUCAO_CATALOGO_PADRAO,
+  acaoLimpaAviso,
   carregarCatalogoJogos,
   processarTeclaCatalogo,
 } from './catalogoJogos'
@@ -16,9 +17,12 @@ import {
 type JogosProps = {
   onSelecionarJogo: (jogo: Jogo) => void
   onVoltarInicio?: () => void
+  /** Aviso em linguagem de jogador depois de um timeout de jogo. */
+  aviso?: string | null
+  onLimparAviso?: () => void
 }
 
-function Jogos({ onSelecionarJogo, onVoltarInicio }: JogosProps) {
+function Jogos({ onSelecionarJogo, onVoltarInicio, aviso = null, onLimparAviso }: JogosProps) {
   const [jogoSelecionado, setJogoSelecionado] = useState(0)
   const [jogos, setJogos] = useState<Jogo[]>([])
   const [erro, setErro] = useState<string | null>(null)
@@ -76,6 +80,10 @@ function Jogos({ onSelecionarJogo, onVoltarInicio }: JogosProps) {
         erro,
       )
 
+      if (aviso !== null && acaoLimpaAviso(acao)) {
+        onLimparAviso?.()
+      }
+
       if (acao.tipo === 'voltar_inicio') {
         onVoltarInicio?.()
         return
@@ -103,9 +111,11 @@ function Jogos({ onSelecionarJogo, onVoltarInicio }: JogosProps) {
       window.removeEventListener('keydown', aoPressionarTecla)
     }
   }, [
+    aviso,
     erro,
     jogos,
     jogoSelecionado,
+    onLimparAviso,
     onSelecionarJogo,
     onVoltarInicio,
     tentarNovamente,
@@ -114,6 +124,12 @@ function Jogos({ onSelecionarJogo, onVoltarInicio }: JogosProps) {
   return (
     <main className="jogos-screen">
       <h1>SELEÇÃO DE JOGOS</h1>
+
+      {aviso !== null && (
+        <p className="jogos-aviso" role="status">
+          {aviso}
+        </p>
+      )}
 
       {erro !== null ? (
         <JogosErro

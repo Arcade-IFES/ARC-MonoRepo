@@ -1,47 +1,117 @@
-import { useEffect, useRef, type SyntheticEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, type SyntheticEvent } from 'react'
 import './Jogo.css'
 import type { Jogo as TipoJogo } from '../../types/Jogo'
 import { GameFrame } from './GameFrame'
 import { extrairPlacarDaMensagemAtiva, sendArcadeInitMessage } from './arcadeMessages'
 import type { DadosPlacar } from './extrairPontuacao'
+import {
+  criarControleTempoJogo,
+  decidirTeclaJogo,
+  limparIframe,
+  registrarSaidaEmSegundoPlano,
+  type ControleTempoJogo,
+  type EnviarLog,
+  type MotivoSaida,
+} from './controleTempoJogo'
+import { registrarEventoSessao } from '../../service/apiLocal'
 
 type JogoProps = {
   jogo: TipoJogo
   onFinalizar: (placar: DadosPlacar) => void
-  onVoltarInicio: () => void
+  /** Saída sem placar (abandono ou timeout): o App volta ao catálogo. */
+  onSair: (motivo: MotivoSaida) => void
+  enviarLog?: EnviarLog
 }
 
-function Jogo({ jogo, onFinalizar, onVoltarInicio }: JogoProps) {
+function Jogo({ jogo, onFinalizar, onSair, enviarLog = registrarEventoSessao }: JogoProps) {
   const iframe = useRef<HTMLIFrameElement>(null)
-  const finalizado = useRef(false)
+  const controle = useRef<ControleTempoJogo | null>(null)
+  const callbacks = useRef({ onFinalizar, onSair, enviarLog })
+
+  useLayoutEffect(() => {
+    callbacks.current = { onFinalizar, onSair, enviarLog }
+  })
+
+  useLayoutEffect(() => {
+    const frame = iframe.current
+    // Remontagem do StrictMode (só em dev): devolve o src limpo na desmontagem anterior.
+    if (frame && frame.getAttribute('src') !== jogo.caminho) {
+      frame.setAttribute('src', jogo.caminho)
+    }
+    return () => {
+      // RF-L10: about:blank antes de o React remover o iframe do DOM,
+      // qualquer que seja o motivo da saída da tela de jogo.
+      limparIframe(frame)
+    }
+  }, [jogo.caminho])
 
   useEffect(() => {
-    finalizado.current = false
+    const jogoId = jogo.id
+
+    function concluirSaida(motivo: MotivoSaida) {
+      limparIframe(iframe.current)
+      registrarSaidaEmSegundoPlano(callbacks.current.enviarLog, motivo, jogoId)
+      callbacks.current.onSair(motivo)
+    }
+
+    const controleAtual = criarControleTempoJogo({ aoTimeout: concluirSaida })
+    controle.current = controleAtual
+    controleAtual.iniciar()
 
     function receberMensagem(event: MessageEvent) {
-      if (finalizado.current) return
-
       const placar = extrairPlacarDaMensagemAtiva(
         event.source,
         iframe.current,
-        jogo.id,
+        jogoId,
         event.data,
       )
       if (placar === null) return
+      if (!controleAtual.aoReceberPlacar()) return
 
-      finalizado.current = true
-      onFinalizar(placar)
+      limparIframe(iframe.current)
+      callbacks.current.onFinalizar(placar)
+    }
+
+    function aoPressionarTecla(event: KeyboardEvent) {
+      const focoNoIframe =
+        iframe.current !== null && document.activeElement === iframe.current
+      const acao = decidirTeclaJogo(event.key, focoNoIframe)
+      if (acao.tipo !== 'sair') return
+
+      event.preventDefault()
+      if (controleAtual.encerrar()) {
+        concluirSaida('abandono')
+      }
     }
 
     window.addEventListener('message', receberMensagem)
+    window.addEventListener('keydown', aoPressionarTecla)
 
     return () => {
       window.removeEventListener('message', receberMensagem)
+      window.removeEventListener('keydown', aoPressionarTecla)
+      controleAtual.encerrar()
+      if (controle.current === controleAtual) {
+        controle.current = null
+      }
     }
-  }, [jogo.id, onFinalizar])
+  }, [jogo.id])
 
   function inicializarJogo(event: SyntheticEvent<HTMLIFrameElement>) {
+    const controleAtual = controle.current
+    if (controleAtual === null || controleAtual.estado() !== 'carregando') return
+
+    controleAtual.aoCarregar()
     sendArcadeInitMessage(event.currentTarget, iframe.current)
+  }
+
+  function sairPeloBotao() {
+    const controleAtual = controle.current
+    if (controleAtual === null || !controleAtual.encerrar()) return
+
+    limparIframe(iframe.current)
+    registrarSaidaEmSegundoPlano(callbacks.current.enviarLog, 'abandono', jogo.id)
+    onSair('abandono')
   }
 
   return (
@@ -52,15 +122,17 @@ function Jogo({ jogo, onFinalizar, onVoltarInicio }: JogoProps) {
           <p>Jogo selecionado: {jogo.nome}</p>
 
           <button
+            type="button"
             className="botao-inicio"
-            onClick={onVoltarInicio}
+            onClick={sairPeloBotao}
           >
-            VOLTAR AO INÍCIO
+            SAIR DO JOGO [ESC]
           </button>
         </header>
 
         <section className="game-container">
         <GameFrame
+          key={jogo.id}
           iframeRef={iframe}
           src={jogo.caminho}
           title={jogo.nome}

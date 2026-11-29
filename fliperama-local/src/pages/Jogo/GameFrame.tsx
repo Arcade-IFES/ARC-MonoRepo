@@ -8,6 +8,10 @@ type GameFrameProps = {
   onLoad?: ReactEventHandler<HTMLIFrameElement>
 }
 
+/**
+ * O iframe do jogo. Quem desmonta este componente é responsável por chamar
+ * `limparIframe` (about:blank) antes, como faz `Jogo.tsx` (RF-L10).
+ */
 export function GameFrame({ src, title, iframeRef, onLoad }: GameFrameProps) {
   return createElement('iframe', {
     ref: iframeRef,

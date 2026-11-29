@@ -9,6 +9,7 @@ import type { Jogo as TipoJogo } from './types/Jogo'
 import type { DadosPlacar } from './pages/Jogo/extrairPontuacao'
 import { enviarResultado, verificarServidorLocal } from './service/apiLocal'
 import { Manage } from './pages/Manage/Manage'
+import { avisoTimeout, type MotivoSaida } from './pages/Jogo/controleTempoJogo'
 
 
 function App() {
@@ -16,6 +17,7 @@ function App() {
   const [jogoSelecionado, setJogoSelecionado] = useState<TipoJogo | null>(null)
   const [dadosPlacar, setDadosPlacar] = useState<DadosPlacar | null>(null)
   const [avaliacao, setAvaliacao] = useState<number | null>(null)
+  const [avisoCatalogo, setAvisoCatalogo] = useState<string | null>(null)
 
   useEffect(() => {
     async function testarServidor() {
@@ -34,6 +36,7 @@ function App() {
     setJogoSelecionado(null)
     setDadosPlacar(null)
     setAvaliacao(null)
+    setAvisoCatalogo(null)
     setTela('atracao')
   }
 
@@ -41,7 +44,16 @@ function App() {
     setJogoSelecionado(jogo)
     setDadosPlacar(null)
     setAvaliacao(null)
+    setAvisoCatalogo(null)
     setTela('jogo')
+  }
+
+  function sairDoJogo(motivo: MotivoSaida) {
+    setJogoSelecionado(null)
+    setDadosPlacar(null)
+    setAvaliacao(null)
+    setAvisoCatalogo(motivo === 'abandono' ? null : avisoTimeout(motivo))
+    setTela('jogos')
   }
 
   function FinalizarJogo(placar: DadosPlacar) {
@@ -95,6 +107,8 @@ function App() {
       <Jogos
         onSelecionarJogo={SelecionarJogo}
         onVoltarInicio={voltarInicio}
+        aviso={avisoCatalogo}
+        onLimparAviso={() => setAvisoCatalogo(null)}
       />
   )}
 
@@ -103,7 +117,7 @@ function App() {
       <Jogo
         jogo={jogoSelecionado}
         onFinalizar={FinalizarJogo}
-        onVoltarInicio={voltarInicio}
+        onSair={sairDoJogo}
       />
     )
   }

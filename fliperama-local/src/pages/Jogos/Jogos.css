@@ -123,3 +123,22 @@
     grid-template-columns: 1fr;
   }
 }
+
+.jogos-aviso {
+  margin: 20px 0 0;
+  padding: 12px 24px;
+
+  max-width: 900px;
+
+  border: 2px solid #ffd60a;
+  border-radius: 6px;
+
+  color: #ffd60a;
+
+  font-size: 20px;
+  font-weight: bold;
+
+  text-align: center;
+
+  box-shadow: 0 0 10px rgba(255, 214, 10, 0.5);
+}
