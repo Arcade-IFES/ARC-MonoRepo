@@ -1635,6 +1635,19 @@ teste("ranking com vaga aceita qualquer placar; cheio exige superar o 10º", () 
   igual(entraNoRanking(cheio, 101), true, "supera o 10º");
 });
 
+teste("nenhum <link> ou @import aponta para fora do pacote", () => {
+  const fora = [];
+  document.querySelectorAll("link[href]").forEach(l => {
+    if(new URL(l.getAttribute("href"), location.href).origin !== location.origin) fora.push(l.getAttribute("href"));
+  });
+  document.querySelectorAll("style").forEach(s => {
+    (s.textContent.match(/@import[^;]*|url\([^)]*\)/g) || []).forEach(r => {
+      if(/(^|[("'\s])(https?:)?\/\//.test(r)) fora.push(r);
+    });
+  });
+  igual(fora, [], "fora do pacote");
+});
+
 function rodarTestes(){
   const caixa = document.createElement("pre");
   caixa.style.cssText = "position:fixed;inset:10px;z-index:99;overflow:auto;background:#08031a;color:#f3ecff;" +
