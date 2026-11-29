@@ -10,6 +10,7 @@ import { obterConfiguracaoG1 } from './services/configService'
 import { obterRankingJogo } from './services/rankingService'
 import { reenviarPendentes } from './services/reenvioService'
 import { registrarRotaResultados } from './routes/resultados'
+import { registrarRotaConfiguracao } from './routes/configuracao'
 import { registrarRotaLogs } from './routes/logs'
 
 const fastify = Fastify()
@@ -90,6 +91,8 @@ fastify.get<{ Params: { jogoId: string }; Querystring: { limite?: string } }>(
 await fastify.register(registrarRotaResultados, {
   reenviarImediato: true,
 })
+
+await fastify.register(registrarRotaConfiguracao)
 
 await fastify.register(registrarRotaLogs)
 

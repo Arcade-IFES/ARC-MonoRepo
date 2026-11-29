@@ -28,6 +28,9 @@ function Resultado({ jogoId, pontuacao, onConfirmar }: ResultadoProps) {
       }
 
       if (event.key === 'Enter') {
+        if (event.repeat) return
+
+        event.preventDefault()
         onConfirmar(avaliacao)
       }
     }

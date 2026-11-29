@@ -1,96 +1,227 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { buscarApelidosBloqueados } from '../../service/apiLocal'
+import { MENSAGEM_APELIDO_BLOQUEADO } from '../../service/validarApelido'
+import {
+  decidirEnvioIdentificacao,
+  decidirTeclaIdentificacao,
+  deveIgnorarEnterAbertura,
+  deveIgnorarRepeticao,
+  MENSAGEM_CONFIG_INDISPONIVEL,
+  type CampoIdentificacao,
+} from './controleIdentificacao'
 import './Identificacao.css'
 
 type identificacaoProps = {
-    onContinuar: (matricula: string, apelido: string) => Promise<void>
+  onContinuar: (matricula: string, apelido: string) => Promise<void>
+  onCancelar: () => void
+  obterAberturaMs: () => number
 }
 
-function Identificacao( {onContinuar}: identificacaoProps ) {
-    const [matricula, setMatricula] = useState('')
-    const [apelido, setApelido] = useState('')
-    const [salvando, setSalvando] = useState(false)
-    const [erro, setErro] = useState('')
-    const salvandoRef = useRef(false)
+function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificacaoProps) {
+  const [matricula, setMatricula] = useState('')
+  const [apelido, setApelido] = useState('')
+  const [palavrasBloqueadas, setPalavrasBloqueadas] = useState<string[] | null>(null)
+  const [erro, setErro] = useState('')
+  const [carregando, setCarregando] = useState(false)
+  const [salvando, setSalvando] = useState(false)
+  const [campoAtual, setCampoAtual] = useState<CampoIdentificacao>('apelido')
 
-    function Confirmar() {
-        const apelidoNormalizado = apelido.trim().toUpperCase() || 'ANON'
+  const carregandoRef = useRef(false)
+  const salvandoRef = useRef(false)
+  const matriculaRef = useRef<HTMLInputElement>(null)
+  const apelidoRef = useRef<HTMLInputElement>(null)
+  const salvarRef = useRef<HTMLButtonElement>(null)
+  const anonimoRef = useRef<HTMLButtonElement>(null)
 
-        if (!/^[A-Z0-9]{1,9}$/.test(apelidoNormalizado)) {
-            setErro('Use até 9 letras ou números no apelido, sem espaços.')
-            return
-        }
+  useEffect(() => {
+    let ativo = true
 
-        if (apelidoNormalizado !== 'ANON' && matricula !== '' && !/^\d{12}$/.test(matricula)) {
-            setErro('A matrícula deve ter 12 números ou ficar vazia.')
-            return
-        }
+    void buscarApelidosBloqueados()
+      .then((lista) => {
+        if (ativo) setPalavrasBloqueadas(lista)
+      })
+      .catch(() => {
+        if (ativo) setErro(MENSAGEM_CONFIG_INDISPONIVEL)
+      })
 
-        void salvar(apelidoNormalizado === 'ANON' ? '' : matricula, apelidoNormalizado)
+    return () => {
+      ativo = false
+    }
+  }, [])
+
+  function focarCampo(campo: CampoIdentificacao) {
+    if (campo === 'matricula') matriculaRef.current?.focus()
+    else if (campo === 'apelido') apelidoRef.current?.focus()
+    else if (campo === 'salvar') salvarRef.current?.focus()
+    else anonimoRef.current?.focus()
+
+    setCampoAtual(campo)
+  }
+
+  async function salvar(matriculaPartida: string, apelidoPartida: string) {
+    if (salvandoRef.current) return
+
+    salvandoRef.current = true
+    setSalvando(true)
+    setErro('')
+
+    try {
+      await onContinuar(matriculaPartida, apelidoPartida)
+    } catch (erroEnvio) {
+      setErro(
+        erroEnvio instanceof Error && erroEnvio.message === MENSAGEM_APELIDO_BLOQUEADO
+          ? MENSAGEM_APELIDO_BLOQUEADO
+          : 'Não foi possível salvar a partida. Verifique o servidor e tente novamente.'
+      )
+      focarCampo('apelido')
+    } finally {
+      salvandoRef.current = false
+      setSalvando(false)
+    }
+  }
+
+  async function Confirmar() {
+    if (salvandoRef.current || carregandoRef.current) return
+
+    let lista = palavrasBloqueadas
+    let acao = decidirEnvioIdentificacao({ apelido, matricula, palavrasBloqueadas: lista })
+
+    if (acao.tipo === 'reverificar') {
+      carregandoRef.current = true
+      setCarregando(true)
+      setErro('')
+
+      try {
+        lista = await buscarApelidosBloqueados()
+        setPalavrasBloqueadas(lista)
+      } catch {
+        setErro(MENSAGEM_CONFIG_INDISPONIVEL)
+        focarCampo('apelido')
+        return
+      } finally {
+        carregandoRef.current = false
+        setCarregando(false)
+      }
+
+      acao = decidirEnvioIdentificacao({ apelido, matricula, palavrasBloqueadas: lista })
     }
 
-    async function salvar(matriculaPartida: string, apelidoPartida: string) {
-        if (salvandoRef.current) return
-
-        salvandoRef.current = true
-        setSalvando(true)
-        setErro('')
-
-        try {
-            await onContinuar(matriculaPartida, apelidoPartida)
-        } catch {
-            setErro('Não foi possível salvar a partida. Verifique o servidor e tente novamente.')
-            salvandoRef.current = false
-            setSalvando(false)
-        }
+    if (acao.tipo === 'reverificar') {
+      setErro(MENSAGEM_CONFIG_INDISPONIVEL)
+      focarCampo('apelido')
+      return
     }
-        
-    return (
-        <main className="identificacao-screen">
-            <h1>REGISTRAR PARTIDA</h1>
 
-            <form className="identificacao-form" onSubmit={(event) => {
-                event.preventDefault()
-                Confirmar()
-            }}>
-            <label>
-                Matrícula
-                <input
-                type="text"
-                value={matricula}
-                maxLength={12}
-                inputMode="numeric"
-                onChange={(event) => setMatricula(event.target.value.replace(/\D/g, ''))}
-                />
-            </label>
+    if (acao.tipo === 'bloquear') {
+      setErro(acao.erro)
+      focarCampo(acao.campo)
+      return
+    }
 
-            <label>
-                Apelido
-                <input
-                type="text"
-                value={apelido}
-                maxLength={9}
-                onChange={(event) => setApelido(event.target.value)}
-                />
-            </label>
+    void salvar(acao.matricula, acao.apelido)
+  }
 
-            <p>Seu apelido pode aparecer no ranking. Sem identificação, seu placar e voto ainda são salvos.</p>
+  function aoPressionarTecla(event: ReactKeyboardEvent<HTMLElement>) {
+    if (
+      event.key === 'Enter' &&
+      (deveIgnorarRepeticao(event.repeat) ||
+        deveIgnorarEnterAbertura(obterAberturaMs(), event.timeStamp))
+    ) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
 
-            {erro && <p className="identificacao-erro" role="alert">{erro}</p>}
+    const acao = decidirTeclaIdentificacao(event.key, campoAtual)
+    if (acao.tipo === 'nenhuma') return
 
-            <button type="submit" disabled={salvando}>
-                {salvando ? 'SALVANDO...' : 'SALVAR PARTIDA'}
-            </button>
-            </form>
-            <button
-                type="button"
-                className="identificacao-anonimo"
-                disabled={salvando}
-                onClick={() => void salvar('', 'ANON')}
-            >
-                JOGAR SEM IDENTIFICAÇÃO
-            </button>
-        </main>
-    )
+    event.preventDefault()
+
+    if (acao.tipo === 'cancelar') {
+      onCancelar()
+      return
+    }
+
+    focarCampo(acao.campo)
+  }
+
+  return (
+    <main className="identificacao-screen" onKeyDownCapture={aoPressionarTecla}>
+      <h1>REGISTRAR PARTIDA</h1>
+
+      <form
+        className="identificacao-form"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void Confirmar()
+        }}
+      >
+        <label htmlFor="matricula">
+          Matrícula
+          <input
+            ref={matriculaRef}
+            id="matricula"
+            type="text"
+            inputMode="numeric"
+            maxLength={12}
+            value={matricula}
+            onChange={(event) => {
+              setMatricula(event.target.value.replace(/\D/g, ''))
+              setErro('')
+            }}
+            onFocus={() => setCampoAtual('matricula')}
+          />
+        </label>
+
+        <label htmlFor="apelido">
+          Apelido
+          <input
+            ref={apelidoRef}
+            id="apelido"
+            type="text"
+            maxLength={9}
+            autoFocus
+            value={apelido}
+            onChange={(event) => {
+              setApelido(event.target.value)
+              setErro('')
+            }}
+            onFocus={() => setCampoAtual('apelido')}
+          />
+        </label>
+
+        <p>Seu apelido pode aparecer no ranking. Sem identificação, seu placar e voto ainda são salvos.</p>
+
+        {erro && (
+          <p className="identificacao-erro" role="alert">
+            {erro}
+          </p>
+        )}
+
+        <button
+          ref={salvarRef}
+          type="submit"
+          onFocus={() => setCampoAtual('salvar')}
+          disabled={salvando || carregando}
+        >
+          {carregando ? 'VERIFICANDO...' : salvando ? 'SALVANDO...' : 'SALVAR PARTIDA'}
+        </button>
+      </form>
+
+      <button
+        ref={anonimoRef}
+        type="button"
+        className="identificacao-anonimo"
+        onFocus={() => setCampoAtual('anonimo')}
+        onClick={() => void salvar('', 'ANON')}
+        disabled={salvando}
+      >
+        JOGAR SEM IDENTIFICAÇÃO
+      </button>
+
+      <p className="identificacao-teclas">[ ↑ ↓ ] ESCOLHER CAMPO  [ ENTER ] CONFIRMAR  [ ESC ] VOLTAR</p>
+    </main>
+  )
 }
 
-export default Identificacao // essa exportação é necessária para que o componente seja utilizado em outros arquivos, como no App.tsx.
+export default Identificacao

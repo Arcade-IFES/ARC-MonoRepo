@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useLayoutEffect } from 'react'
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react'
 
 import Atracao from './pages/Atracao/Atracao'
 import Identificacao from './pages/Identificacao/Identificacao'
@@ -20,6 +20,9 @@ function App() {
   const [dadosPlacar, setDadosPlacar] = useState<DadosPlacar | null>(null)
   const [avaliacao, setAvaliacao] = useState<number | null>(null)
   const [avisoCatalogo, setAvisoCatalogo] = useState<string | null>(null)
+  const aberturaIdentificacaoRef = useRef(0)
+
+  const obterAberturaIdentificacaoMs = useCallback(() => aberturaIdentificacaoRef.current, [])
 
   useEffect(() => {
     async function testarServidor() {
@@ -89,6 +92,7 @@ function App() {
   }
 
   function confirmarAvaliacao(nota: number) {
+    aberturaIdentificacaoRef.current = performance.now()
     setAvaliacao(nota)
     setTela('identificacao')
   }
@@ -126,6 +130,8 @@ function App() {
   if (tela === 'identificacao') {
     return (<Identificacao 
         onContinuar={IdentificarJogador}
+        onCancelar={voltarInicio}
+        obterAberturaMs={obterAberturaIdentificacaoMs}
     />)
   }
 
