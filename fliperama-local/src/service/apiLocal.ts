@@ -1,3 +1,4 @@
+import { extrairPalavrasBloqueadas } from './validarApelido'
 import type { Jogo } from '../types/Jogo'
 import type { RankingJogo } from '../types/Ranking'
 
@@ -58,6 +59,16 @@ export async function buscarJogos(): Promise<Jogo[]> {
   throw new Error('Não foi possível buscar os jogos')
 }
 
+export async function buscarApelidosBloqueados(): Promise<string[]> {
+  const resposta = await fetch(`${obterUrlApi()}/configuracao/apelidos-bloqueados`)
+
+  if (!resposta.ok) {
+    throw new Error('Não foi possível carregar os apelidos bloqueados')
+  }
+
+  return extrairPalavrasBloqueadas(await resposta.json())
+}
+
 export async function enviarResultado(
   resultado: ResultadoPartida
 ) {
@@ -73,7 +84,10 @@ export async function enviarResultado(
   )
 
   if (!resposta.ok) {
-    throw new Error('Não foi possível salvar o resultado')
+    const corpo = await resposta.json().catch(() => null) as { erro?: unknown } | null
+    throw new Error(
+      typeof corpo?.erro === 'string' ? corpo.erro : 'Não foi possível salvar o resultado'
+    )
   }
 
   return resposta.json()

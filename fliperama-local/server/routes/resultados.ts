@@ -1,4 +1,6 @@
 import type { FastifyInstance } from 'fastify'
+import { apelidoBloqueado, MENSAGEM_APELIDO_BLOQUEADO } from '../../src/service/validarApelido'
+import { carregarPalavrasBloqueadas } from '../services/badWordsFilter'
 import { adicionarResultado } from '../services/filaResultadosService'
 import { registrarPartidaNoHistorico } from '../services/rankingService'
 import { reenviarPendentes } from '../services/reenvioService'
@@ -67,6 +69,10 @@ export async function registrarRotaResultados(
       !temaValido
     ) {
       return reply.code(400).send({ sucesso: false, erro: 'Dados da partida inválidos.' })
+    }
+
+    if (!anonimo && apelidoBloqueado(apelido, carregarPalavrasBloqueadas())) {
+      return reply.code(400).send({ sucesso: false, erro: MENSAGEM_APELIDO_BLOQUEADO })
     }
 
     const temaNormalizado =

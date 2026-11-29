@@ -70,6 +70,9 @@
 }
 
 .identificacao-form input:focus {
+  outline: 3px solid #ffe600;
+  outline-offset: 2px;
+
   box-shadow:
     0 0 10px #ffe600,
     0 0 22px rgba(255, 230, 0, 0.6);
@@ -84,6 +87,8 @@
 
 .identificacao-form .identificacao-erro {
   color: #ff8383;
+  font-size: 18px;
+  font-weight: bold;
 }
 
 .identificacao-form button {
