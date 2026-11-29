@@ -223,3 +223,5 @@ O jogo é documentado com o método Spec Kit, como o Snake:
 ## Créditos
 
 Desenvolvido para uso educacional no Ifes. As questões foram escritas originalmente para este projeto, seguindo os conteúdos da BNCC do ensino médio, e não reproduzem provas de vestibular ou ENEM.
+
+As fontes Press Start 2P e Nunito (SIL Open Font License 1.1) têm os créditos e a licença em [`CREDITOS.md`](CREDITOS.md#fontes-tipográficas) e em `fontes/OFL.txt`.

@@ -31,9 +31,10 @@ As fontes vão dentro do pacote, na pasta `fontes/`, para o jogo funcionar sem i
   reservado "Press Start 2P".
 - **Nunito** (pesos 400, 700 e 900) — Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito).
 
-As duas fontes são licenciadas pela SIL Open Font License, versão 1.1. A licença acompanha os arquivos e está em
-https://openfontlicense.org. As fontes podem ser usadas, copiadas e redistribuídas com o jogo; não podem ser vendidas
-sozinhas, e uma versão modificada não pode usar o nome reservado.
+As duas fontes são licenciadas pela SIL Open Font License, versão 1.1. O texto completo da licença, com os avisos de
+copyright das duas fontes, acompanha os arquivos em `fontes/OFL.txt` e também está em https://openfontlicense.org.
+As fontes podem ser usadas, copiadas e redistribuídas com o jogo; não podem ser vendidas sozinhas, e uma versão
+modificada não pode usar o nome reservado.
 
 ## Fontes de pesquisa
 
