@@ -31,6 +31,11 @@ export type ControleTempoJogo = {
    * Retorna false se já estava encerrado (saída duplicada).
    */
   encerrar: () => boolean
+  /**
+   * O recurso do jogo respondeu com erro (ex.: 404): encerra já como
+   * timeout_carregamento. Retorna false se já estava encerrado.
+   */
+  aoFalharCarregamento: () => boolean
   estado: () => EstadoTempoJogo
 }
 
@@ -89,6 +94,13 @@ export function criarControleTempoJogo({
       estado = 'encerrado'
       return true
     },
+    aoFalharCarregamento() {
+      if (estado !== 'carregando' && estado !== 'jogando') return false
+      cancelarContador()
+      estado = 'encerrado'
+      aoTimeout('timeout_carregamento')
+      return true
+    },
     estado: () => estado,
   }
 }
@@ -143,5 +155,40 @@ export const SRC_IFRAME_VAZIO = 'about:blank'
 export function limparIframe(frame: { src: string } | null | undefined): void {
   if (frame && frame.src !== SRC_IFRAME_VAZIO) {
     frame.src = SRC_IFRAME_VAZIO
+  }
+}
+
+export type ResultadoVerificacaoCaminho = 'ok' | 'falhou' | 'indeterminado'
+
+export type RespostaVerificacao = { ok: boolean; status: number }
+
+export type BuscarRecurso = (
+  url: string,
+  init: { method: 'HEAD'; cache: 'no-store'; signal?: AbortSignal },
+) => Promise<RespostaVerificacao>
+
+/** Servidor que não aceita HEAD: não dá para concluir nada. */
+const STATUS_SEM_SUPORTE_HEAD = new Set([405, 501])
+
+/**
+ * Confere o `caminho` do jogo pela janela pai, em paralelo ao iframe.
+ * O iframe em sandbox dispara `load` até numa página 404, então só essa
+ * conferência separa "não existe" de "carregou".
+ * - resposta não-ok → 'falhou' (vira timeout_carregamento)
+ * - falha de rede, CORS, HEAD não suportado ou cancelamento → 'indeterminado'
+ *   (fica valendo o contador de 15 s / 5 min)
+ */
+export async function verificarCaminhoJogo(
+  caminho: string,
+  buscar: BuscarRecurso,
+  signal?: AbortSignal,
+): Promise<ResultadoVerificacaoCaminho> {
+  try {
+    const resposta = await buscar(caminho, { method: 'HEAD', cache: 'no-store', signal })
+    if (resposta.ok) return 'ok'
+    if (STATUS_SEM_SUPORTE_HEAD.has(resposta.status)) return 'indeterminado'
+    return 'falhou'
+  } catch {
+    return 'indeterminado'
   }
 }
