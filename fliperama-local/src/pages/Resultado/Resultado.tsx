@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { RankingPainel } from '../../components/RankingPainel/RankingPainel'
 import { useRankingJogo } from '../../components/RankingPainel/useRankingJogo'
+import { decidirTeclaResultado } from './controleResultado'
 import './Resultado.css'
 
 type ResultadoProps = {
   jogoId: string
   pontuacao: number
-  onConfirmar: (avaliacao: number) => void
+  onConfirmar: (avaliacao: number | null) => void
 }
 
 function Resultado({ jogoId, pontuacao, onConfirmar }: ResultadoProps) {
@@ -15,24 +16,12 @@ function Resultado({ jogoId, pontuacao, onConfirmar }: ResultadoProps) {
 
   useEffect(() => {
     function aoPressionarTecla(event: KeyboardEvent) {
-      if (event.key === 'ArrowRight') {
-        setAvaliacao((atual) =>
-          atual < 5 ? atual + 1 : 1
-        )
-      }
+      const acao = decidirTeclaResultado(event.key, avaliacao, event.repeat)
+      if (acao.tipo === 'nenhuma') return
 
-      if (event.key === 'ArrowLeft') {
-        setAvaliacao((atual) =>
-          atual > 1 ? atual - 1 : 5
-        )
-      }
-
-      if (event.key === 'Enter') {
-        if (event.repeat) return
-
-        event.preventDefault()
-        onConfirmar(avaliacao)
-      }
+      event.preventDefault()
+      if (acao.tipo === 'selecionar') setAvaliacao(acao.nota)
+      else onConfirmar(acao.avaliacao)
     }
 
     window.addEventListener('keydown', aoPressionarTecla)
@@ -74,7 +63,7 @@ function Resultado({ jogoId, pontuacao, onConfirmar }: ResultadoProps) {
         </div>
 
         <p className="resultado-instrucao">
-          ← → SELECIONAR
+          ← → SELECIONAR · [ ESC ] PULAR VOTO
         </p>
 
         <p className="resultado-confirmar">

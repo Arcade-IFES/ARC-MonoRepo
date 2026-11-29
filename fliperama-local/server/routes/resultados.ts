@@ -4,6 +4,7 @@ import { carregarPalavrasBloqueadas } from '../services/badWordsFilter'
 import { adicionarResultado } from '../services/filaResultadosService'
 import { registrarPartidaNoHistorico } from '../services/rankingService'
 import { reenviarPendentes } from '../services/reenvioService'
+import { avaliacaoValida } from '../utils/avaliacao'
 
 export type OpcoesRotaResultados = {
   reenviarImediato?: boolean
@@ -59,10 +60,7 @@ export async function registrarRotaResultados(
       typeof resultado.pontuacao !== 'number' ||
       !Number.isFinite(resultado.pontuacao) ||
       resultado.pontuacao < 0 ||
-      typeof resultado.avaliacao !== 'number' ||
-      !Number.isInteger(resultado.avaliacao) ||
-      resultado.avaliacao < 1 ||
-      resultado.avaliacao > 5 ||
+      !avaliacaoValida(resultado.avaliacao) ||
       !duracaoValida ||
       !acertosValido ||
       !errosValido ||
@@ -80,6 +78,7 @@ export async function registrarRotaResultados(
         ? resultado.tema.trim()
         : undefined
     const extras = {
+      ...(resultado.avaliacao !== undefined ? { avaliacao: resultado.avaliacao } : {}),
       ...(resultado.duracao_s !== undefined ? { duracao_s: resultado.duracao_s as number } : {}),
       ...(resultado.acertos !== undefined ? { acertos: resultado.acertos as number } : {}),
       ...(resultado.erros !== undefined ? { erros: resultado.erros as number } : {}),
@@ -93,7 +92,7 @@ export async function registrarRotaResultados(
         apelido,
         jogoId: resultado.jogoId,
         pontuacao: resultado.pontuacao,
-        avaliacao: resultado.avaliacao,
+        ...extras,
         jogadoEm: new Date().toISOString(),
       }
       console.log('[MODO WEB] Placar recebido (log):', JSON.stringify(resultadoWeb))
@@ -108,7 +107,6 @@ export async function registrarRotaResultados(
       apelido,
       jogoId: resultado.jogoId,
       pontuacao: resultado.pontuacao,
-      avaliacao: resultado.avaliacao,
       ...extras,
     })
 

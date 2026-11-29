@@ -122,6 +122,13 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
   }
 
   function aoPressionarTecla(event: ReactKeyboardEvent<HTMLElement>) {
+    // Esc segurado ao pular o voto não deve cancelar a identificação recém-aberta.
+    if (event.key === 'Escape' && deveIgnorarRepeticao(event.repeat)) {
+      event.preventDefault()
+      event.stopPropagation()
+      return
+    }
+
     if (
       event.key === 'Enter' &&
       (deveIgnorarRepeticao(event.repeat) ||
@@ -190,7 +197,7 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
           />
         </label>
 
-        <p>Seu apelido pode aparecer no ranking. Sem identificação, seu placar e voto ainda são salvos.</p>
+        <p>Seu apelido pode aparecer no ranking. Sem identificação, seu placar e o voto, se informado, ainda são salvos.</p>
 
         {erro && (
           <p className="identificacao-erro" role="alert">

@@ -40,7 +40,7 @@ export type ResultadoPartida = {
   apelido: string
   jogoId: string
   pontuacao: number
-  avaliacao: number
+  avaliacao?: number
   jogadoEm?: string
   duracao_s?: number
   acertos?: number
@@ -230,7 +230,7 @@ export async function adicionarResultado(
     apelido: resultado.apelido,
     jogoId: resultado.jogoId,
     pontuacao: resultado.pontuacao,
-    avaliacao: resultado.avaliacao,
+    ...(resultado.avaliacao !== undefined ? { avaliacao: resultado.avaliacao } : {}),
     jogadoEm: new Date().toISOString(),
     ...extrairMetricasDefinidas(resultado),
   }
