@@ -94,7 +94,7 @@ Para mudar a frequência, edite a constante `ESPECIAL_A_CADA` no topo do script 
 
 ### A trilha sonora
 
-Música chiptune gerada em tempo real, com um tema para cada momento: combate, prova (o ritmo acelera nos últimos 5 segundos), chefe (fica mais intenso a cada estágio) e chuva de meteoros. O volume da trilha é a constante `VOL_MUSICA`, e a preferência de som é lembrada no navegador. Para trocar ou criar temas, veja a tabela `FAIXAS` e as funções `mCombate`, `mProva` e `mChefe`.
+Música chiptune gerada em tempo real, com um tema para cada momento: combate, prova (o ritmo acelera nos últimos 5 segundos), chefe (fica mais intenso a cada estágio) e chuva de meteoros. O volume da trilha é a constante `VOL_MUSICA`. O jogo abre sempre com o som ligado: a escolha de mudo vale só enquanto ele está aberto e não fica salva. Para trocar ou criar temas, veja a tabela `FAIXAS` e as funções `mCombate`, `mProva` e `mChefe`.
 
 ---
 
@@ -156,7 +156,7 @@ Se o `questoes.json` estiver faltando, inválido ou com menos de 20 questões v�
 
 Guarda as dez melhores partidas com iniciais, pontos, onda alcançada, precisão de tiro e aproveitamento nas provas.
 
-O ranking fica no armazenamento do próprio navegador, o que significa que **cada máquina guarda o próprio ranking**.
+O ranking vale **só para a sessão aberta**: fica na memória e some quando o jogo fecha. A máquina do fliperama é compartilhada e não pode guardar dado de jogador (RJ-18), então o jogo não grava placar, iniciais, recorde nem a escolha de som no navegador ou em arquivo.
 
 ---
 
@@ -166,7 +166,7 @@ O ranking fica no armazenamento do próprio navegador, o que significa que **cad
 - **Canvas 2D** para o jogo, HTML e CSS para os menus e o placar.
 - **Sprites em pixel art** desenhados por matrizes de texto no próprio código, sem arquivos de imagem.
 - **Áudio via Web Audio API**, gerado em tempo real — efeitos e trilha sonora, sem arquivos de som.
-- **Fonte Press Start 2P** carregada do Google Fonts, com monoespaçada do sistema como reserva caso não haja internet.
+- **Fontes Press Start 2P e Nunito dentro do pacote** (`fontes/`), então o jogo funciona sem internet com o mesmo visual.
 - **Responsivo**, com controles de toque que aparecem automaticamente em telas pequenas.
 
 ---
