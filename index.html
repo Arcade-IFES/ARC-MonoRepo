@@ -229,7 +229,6 @@
         <thead><tr><th></th><th>piloto</th><th style="text-align:right">pontos</th><th style="text-align:right">onda</th></tr></thead>
         <tbody id="rankBody"></tbody>
       </table>
-      <p id="rankNote" style="font-size:12.5px;color:#a795d6"></p>
       <div class="row">
         <button class="btn" id="btnRestart">JOGAR</button>
         <button class="btn ghost" id="btnBackMenu">VOLTAR</button>
@@ -318,36 +317,15 @@ function montarFila(){
 
 /* =====================================================================
    2. RANKING
-   Troque estas duas funções para gravar no servidor da escola:
-   carregar() devolve um array de {n, s, w, a, q, d} ordenado ou não;
-   gravar(lista) persiste esse array.
+   Vale só para a sessão aberta: a lista fica na memória e some quando o
+   jogo fecha. A máquina do fliperama não guarda dado de jogador (RJ-18,
+   desvio D-3 da constituição). carregar() devolve um array de
+   {n, s, w, a, q, d}; gravar(lista) troca a lista da sessão.
    ===================================================================== */
-const RANK_KEY = "orbita_ranking_v1";
+let rankSessao = [];
 const ranking = {
-  async carregar(){
-    try{
-      if(window.storage){
-        const r = await window.storage.get(RANK_KEY, true);
-        return r ? JSON.parse(r.value) : [];
-      }
-    }catch(e){ return []; }
-    try{
-      if(window.localStorage){
-        const v = localStorage.getItem(RANK_KEY);
-        return v ? JSON.parse(v) : [];
-      }
-    }catch(e){}
-    return [];
-  },
-  async gravar(lista){
-    try{
-      if(window.storage){ await window.storage.set(RANK_KEY, JSON.stringify(lista), true); return true; }
-    }catch(e){ return false; }
-    try{
-      if(window.localStorage){ localStorage.setItem(RANK_KEY, JSON.stringify(lista)); return true; }
-    }catch(e){}
-    return false;
-  }
+  async carregar(){ return rankSessao.slice(); },
+  async gravar(lista){ rankSessao = lista.slice(); }
 };
 
 /* =====================================================================
@@ -407,8 +385,7 @@ function sprite(m, x, y, cel, cor){
    real pela Web Audio API. Nenhum arquivo de som.
    --------------------------------------------------------------------- */
 let ac = null, saida = null, gMus = null, ruido = null;
-let mudo = false;
-try{ mudo = localStorage.getItem("orbita_mudo") === "1"; }catch(e){}
+let mudo = false;   /* abre sempre com som; a escolha não fica salva (RJ-18) */
 
 function audio(){
   if(!ac){
@@ -429,7 +406,6 @@ function audioPausa(pausar){
 function alternarSom(){
   mudo = !mudo;
   if(saida) saida.gain.value = mudo ? 0 : 1;
-  try{ localStorage.setItem("orbita_mudo", mudo ? "1" : "0"); }catch(e){}
   rotuloSom();
 }
 function rotuloSom(){
@@ -807,12 +783,12 @@ async function gravarPlacar(){
   listaRank.push(item);
   listaRank.sort((x,y) => y.s - x.s);
   listaRank = listaRank.slice(0,10);
-  const ok = await ranking.gravar(listaRank);
+  await ranking.gravar(listaRank);
   el("lyName").classList.remove("on");
-  mostrarRank(item, ok ? "" : "Não foi possível salvar o ranking neste navegador.");
+  mostrarRank(item);
 }
 
-async function mostrarRank(destaque, nota = ""){
+async function mostrarRank(destaque){
   if(!listaRank.length) listaRank = await ranking.carregar();
   const tb = el("rankBody"); tb.innerHTML = "";
   if(!listaRank.length){
@@ -825,7 +801,6 @@ async function mostrarRank(destaque, nota = ""){
       '<td class="sc">' + r.s.toLocaleString("pt-BR") + '</td><td class="wv">' + r.w + '</td>';
     tb.appendChild(tr);
   });
-  el("rankNote").textContent = nota;
   el("hBest").textContent = listaRank.length ? listaRank[0].s.toLocaleString("pt-BR") : "—";
   fecharCamadas();
   el("lyRank").classList.add("on");
@@ -1539,10 +1514,6 @@ el("btnBackMenu").onclick = () => { fecharCamadas(); el("lyMenu").classList.add(
 atualizarStatusBanco();
 carregarBanco();
 
-ranking.carregar().then(l=>{
-  listaRank = l;
-  if(l.length) el("hBest").textContent = l[0].s.toLocaleString("pt-BR");
-});
 /* =====================================================================
    7. AUTOTESTE
    Abra index.html#teste (por um servidor local) para conferir a lógica pura.
