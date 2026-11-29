@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { criarControleInatividade, ehAtalhoNavegador, limiteInatividade } from '../src/controleInatividade'
+import { criarControleInatividade, ehAtalhoNavegador, limiteInatividade, renovaInatividade } from '../src/controleInatividade'
 
 test('somente catálogo e resultado têm limite de inatividade', () => {
   assert.equal(limiteInatividade('jogos'), 60_000)
@@ -45,4 +45,17 @@ test('bloqueia atalhos do navegador sem bloquear as teclas do jogador', () => {
     assert.equal(ehAtalhoNavegador({ ...tecla, key }), false)
   }
   assert.equal(ehAtalhoNavegador({ ...tecla, key: 'Tab', altKey: true }), false)
+})
+
+test('autorrepetição não renova a inatividade', ({ mock }) => {
+  mock.timers.enable({ apis: ['setTimeout'] })
+  const expirar = mock.fn()
+  const controle = criarControleInatividade(20_000, expirar)
+
+  assert.equal(renovaInatividade({ repeat: false }), true)
+  controle.reiniciar()
+  mock.timers.tick(10_000)
+  if (renovaInatividade({ repeat: true })) controle.reiniciar()
+  mock.timers.tick(10_000)
+  assert.equal(expirar.mock.callCount(), 1)
 })

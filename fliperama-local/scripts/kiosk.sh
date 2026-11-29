@@ -9,7 +9,7 @@ if [[ ${XDG_SESSION_TYPE:-} != x11 || -z ${DISPLAY:-} ]]; then
 fi
 
 chromium=${CHROMIUM_BIN:-chromium}
-for comando in "$chromium" node curl flock xbindkeys; do
+for comando in "$chromium" node flock xbindkeys; do
   if ! command -v "$comando" >/dev/null; then
     echo "Comando necessário ao quiosque: $comando" >&2
     exit 1
@@ -33,6 +33,8 @@ fi
 servidor=''
 atalhos=''
 navegador=''
+estado=$(mktemp -d)
+pronto="$estado/servidor-pronto"
 encerrar() {
   for pid in "$navegador" "$atalhos" "$servidor"; do
     if [[ -n $pid ]]; then
@@ -40,19 +42,36 @@ encerrar() {
       wait "$pid" 2>/dev/null || true
     fi
   done
+  rm -f -- "$pronto"
+  rmdir -- "$estado"
 }
 trap encerrar EXIT
 trap 'exit 0' INT TERM
 
-MODO_KIOSK=1 node --env-file-if-exists=.env --import tsx server/server.ts 9>&- &
-servidor=$!
+processo_ativo() {
+  [[ -n $1 ]] && kill -0 "$1" 2>/dev/null
+}
+
+iniciar_servidor() {
+  rm -f -- "$pronto"
+  MODO_KIOSK=1 KIOSK_PRONTO_ARQUIVO="$pronto" \
+    node --env-file-if-exists=.env --import tsx server/server.ts 9>&- &
+  servidor=$!
+}
+
+iniciar_atalhos() {
+  xbindkeys -n -f "$PWD/scripts/kiosk.xbindkeysrc" 9>&- &
+  atalhos=$!
+}
+
 url="http://localhost:$porta"
+iniciar_servidor
 for ((tentativa = 0; tentativa < 30; tentativa++)); do
-  if ! kill -0 "$servidor" 2>/dev/null; then
+  if ! processo_ativo "$servidor"; then
     echo 'O servidor local encerrou durante a inicialização.' >&2
     exit 1
   fi
-  if curl -fs --max-time 1 "$url/health" >/dev/null; then
+  if [[ -f $pronto ]]; then
     break
   fi
   sleep 1
@@ -62,27 +81,33 @@ if ((tentativa == 30)); then
   exit 1
 fi
 
-xbindkeys -n -f "$PWD/scripts/kiosk.xbindkeysrc" 9>&- &
-atalhos=$!
+iniciar_atalhos
+sleep 1
 
-servicos_ativos() {
-  kill -0 "$servidor" 2>/dev/null && kill -0 "$atalhos" 2>/dev/null
-}
-
-while servicos_ativos; do
-  "$chromium" --ozone-platform=x11 --user-data-dir="$perfil" \
-    --kiosk --no-first-run --noerrdialogs --disable-session-crashed-bubble "$url/" 9>&- &
-  navegador=$!
-  # O código de saída do Chromium pode ser zero mesmo após um fechamento.
-  while servicos_ativos && kill -0 "$navegador" 2>/dev/null; do
-    sleep 1
-  done
-  if ! servicos_ativos; then
-    break
+while true; do
+  # A queda de um auxiliar não deve fechar uma janela de quiosque saudável.
+  if ! processo_ativo "$servidor"; then
+    wait "$servidor" 2>/dev/null || true
+    echo 'Fastify encerrou. Reiniciando o servidor local.' >&2
+    iniciar_servidor
   fi
-  wait "$navegador" 2>/dev/null || true
-  navegador=''
-done
 
-echo 'O servidor local ou a proteção de atalhos encerrou.' >&2
-exit 1
+  if ! processo_ativo "$atalhos"; then
+    wait "$atalhos" 2>/dev/null || true
+    echo 'xbindkeys encerrou. Reiniciando a captura de atalhos.' >&2
+    iniciar_atalhos
+    sleep 1
+  fi
+
+  if [[ -f $pronto ]] && processo_ativo "$servidor" && processo_ativo "$atalhos" \
+      && ! processo_ativo "$navegador"; then
+    if [[ -n $navegador ]]; then
+      wait "$navegador" 2>/dev/null || true
+    fi
+    "$chromium" --ozone-platform=x11 --user-data-dir="$perfil" \
+      --kiosk --no-first-run --noerrdialogs --disable-session-crashed-bubble \
+      --password-store=basic "$url/" 9>&- &
+    navegador=$!
+  fi
+  sleep 1
+done

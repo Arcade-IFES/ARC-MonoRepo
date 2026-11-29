@@ -95,7 +95,52 @@ CHROMIUM_BIN=google-chrome ./scripts/kiosk.sh
 
 Com o executável `chromium` no PATH, basta executar `./scripts/kiosk.sh`. Use a porta 3000 no servidor ou defina `VITE_API_URL=http://localhost:<porta>` ao compilar o frontend se usar outra porta. O Fastify serve o build local e a sincronização ocorre em segundo plano.
 
-O script mantém um perfil separado e reabre o Chromium na atração após seu encerramento. Use Ctrl+C no terminal que iniciou o script ou envie SIGTERM ao PID do script para encerrar também o navegador, o servidor e o bloqueio de atalhos.
+O script mantém um perfil separado, usa `--password-store=basic` para evitar o diálogo do chaveiro e reabre o Chromium na atração após seu encerramento. Se Fastify ou `xbindkeys` cair, o script preserva a janela existente e tenta recuperar o processo auxiliar. Use Ctrl+C no terminal que iniciou o script ou envie SIGTERM ao PID do script para encerrar também o navegador, o servidor e o bloqueio de atalhos.
+
+### Autostart do GNOME já documentado (RF-L19)
+
+Este é o procedimento anterior do G3 para estações que usam o boot automático. Ele mantém o launcher legado e o caminho `/home/arcade/iniciar-quiosque.sh`. A migração dessa entrada para `scripts/kiosk.sh` depende de decisão do G3. A captura por `xbindkeys` e a recuperação automática descritas nesta página valem para a execução de `scripts/kiosk.sh`.
+
+Ainda como `arcade`, criar `~/iniciar-quiosque.sh`:
+
+```bash
+cat > ~/iniciar-quiosque.sh <<'EOF'
+#!/usr/bin/env bash
+cd "$HOME/arcade/fliperama-local" || exit 1
+
+MODO_KIOSK=1 node --env-file=.env --import tsx server/server.ts >> "$HOME/fliperama-server.log" 2>&1 &
+
+until curl -sf http://localhost:3000/health > /dev/null; do
+  sleep 1
+done
+
+exec google-chrome \
+  --kiosk \
+  --no-first-run \
+  --noerrdialogs \
+  --disable-infobars \
+  --disable-session-crashed-bubble \
+  --disable-translate \
+  --password-store=basic \
+  http://localhost:3000
+EOF
+chmod +x ~/iniciar-quiosque.sh
+```
+
+A opção `--password-store=basic` evita o pedido de senha do chaveiro do GNOME no login automático. Confirme esse comportamento na estação.
+
+Registrar o script no autostart do GNOME:
+
+```bash
+mkdir -p ~/.config/autostart
+cat > ~/.config/autostart/fliperama.desktop <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=Fliperama Local
+Exec=/home/arcade/iniciar-quiosque.sh
+X-GNOME-Autostart-enabled=true
+EOF
+```
 
 ## 7. Bloquear atalhos na sessão do quiosque
 
@@ -151,6 +196,8 @@ AutomaticLoginEnable=true
 AutomaticLogin=arcade
 ```
 
+O login automático pode reutilizar outra sessão. Antes de testar o boot, selecione **Ubuntu on Xorg** para a conta `arcade` e, depois de reiniciar, confirme que `XDG_SESSION_TYPE=x11` na sessão iniciada.
+
 Opcional: remover o aviso gráfico de atualizações para que ele não apareça por cima do jogo.
 
 ```bash
@@ -161,16 +208,22 @@ sudo apt purge -y update-notifier
 
 | Teste | Como fazer | Resultado esperado |
 | --- | --- | --- |
+| Boot automático (procedimento legado) | Reiniciar a máquina com o autostart configurado | A atração abre na conta `arcade`, em Xorg, sem pedidos de senha. |
 | Memória | Pela conta do grupo, rodar `free -h` com o quiosque aberto e um jogo rodando | Anotar o valor. O orçamento do contexto do G3 prevê cerca de 700 MB para sistema e interface gráfica. |
 | Offline | Desconectar o cabo de rede e jogar uma partida | Painel e partida funcionam e o placar fica na fila. |
-| Escape | Testar Alt+Tab, Super, F11, Alt+F4, Ctrl+W | A aplicação permanece em tela cheia, com e sem foco no iframe. |
+| Escape | Testar Ctrl+W, Alt+F4, F11 e Alt+Tab com foco na página e no iframe. Conferir também Super e as variantes listadas abaixo. | As quatro combinações cobertas mantêm a aplicação em tela cheia. Registrar o comportamento das demais e confirmar setas, Enter e Escape. |
 | Recuperação | Encerrar o processo do Chromium pela conta de manutenção | O script abre outro processo na tela de atração. |
-| Log | Conferir a saída do script | Fastify escutando no loopback e Chromium aberto. |
+| Queda de auxiliar | Encerrar Fastify e `xbindkeys`, um por vez, pela conta de manutenção | A janela permanece aberta, o auxiliar volta a responder e os atalhos voltam a ser capturados. |
+| Log | Conferir a saída do launcher ou `~/fliperama-server.log` no autostart legado | Mensagem do Fastify escutando em `127.0.0.1`. Conferir a janela do Chromium visualmente. |
 
 ## Riscos aceitos
 
 - Ctrl+Alt+F3 e combinações parecidas abrem um TTY. Essas combinações ficam fora das quatro capturas do quiosque. O TTY pede usuário e senha, e a conta `arcade` não tem sudo.
-- Se o processo do Node cair, o launcher encerra e precisa ser executado novamente pelo operador.
+- `scripts/kiosk.sh` exige Xorg e recusa Wayland. Verifique o tipo de sessão após o login automático.
+- `xbindkeys` reserva quatro combinações para toda a sessão X11, inclusive terminais da conta `arcade`. O launcher supervisiona o processo. A captura de cada tecla e a aplicação das opções do GNOME precisam de teste na estação, pois conflitos com outro atalho podem deixar o processo ativo sem todas as capturas.
+- Ctrl+Shift+W, Ctrl+F4, Ctrl+Shift+Q, Ctrl+T e Ctrl+N ficam fora das quatro capturas. Verifique as variantes no Chromium em kiosk com foco na página e no iframe e registre o resultado.
+- Durante a queda de `xbindkeys`, pode haver uma janela sem a captura X11. Durante a queda do Fastify, a janela do navegador continua aberta e as requisições locais podem falhar até a recuperação. O launcher legado documentado acima não supervisiona esses processos.
+- Na primeira instalação, o catálogo pode ficar vazio enquanto os jogos são baixados. O launcher do quiosque abre o frontend antes da sincronização e utiliza os fallbacks já presentes em disco.
 - O GNOME deve gastar mais que os cerca de 700 MB que o contexto do G3 reserva para sistema e interface. Medir com `free -h` e registrar o valor.
 - A documentação do projeto cita Chromium e a demo usa Chrome. O motor é o mesmo, mas o desvio precisa constar no relatório.
 - O RNF-L09 não é atendido. Ele pede instalação por comando único documentado no README, e este checklist é manual.

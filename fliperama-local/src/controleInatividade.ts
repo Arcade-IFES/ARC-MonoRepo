@@ -28,3 +28,7 @@ export function ehAtalhoNavegador(
   if (tecla.altKey || tecla.metaKey || tecla.shiftKey) return false
   return tecla.ctrlKey ? tecla.key.toLowerCase() === 'w' : tecla.key === 'F11'
 }
+
+export function renovaInatividade(tecla: Pick<KeyboardEvent, 'repeat'>): boolean {
+  return !tecla.repeat
+}

@@ -12,7 +12,7 @@ import { Manage } from './pages/Manage/Manage'
 import { avisoTimeout, type MotivoSaida } from './pages/Jogo/controleTempoJogo'
 
 
-import { criarControleInatividade, ehAtalhoNavegador, limiteInatividade } from './controleInatividade'
+import { criarControleInatividade, ehAtalhoNavegador, limiteInatividade, renovaInatividade } from './controleInatividade'
 
 function App() {
   const [tela, setTela] = useState('atracao')
@@ -56,7 +56,7 @@ function App() {
         evento.stopImmediatePropagation()
         return
       }
-      controle?.reiniciar()
+      if (renovaInatividade(evento)) controle?.reiniciar()
     }
 
     controle?.reiniciar()

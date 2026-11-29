@@ -2,6 +2,7 @@ import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import fastifyStatic from '@fastify/static'
 import path from 'node:path'
+import { writeFile } from 'node:fs/promises'
 import { sincronizarJogos, type OpcoesSincronizacao } from './services/sincronizacaoService'
 import { prepararFilaResultados } from './services/filaResultadosService'
 import { prepararCatalogo, buscarCatalogo } from './services/catalogoService'
@@ -96,9 +97,9 @@ export async function criarApp() {
   return fastify
 }
 
-async function sincronizarCatalogoInicial() {
+async function sincronizarCatalogoInicial(opcoes?: OpcoesSincronizacao) {
   try {
-    await executarSyncSeguro()
+    await executarSyncSeguro(opcoes)
   } catch (erro) {
     console.error('Não foi possível atualizar os jogos. Usando o catálogo local.', erro)
   }
@@ -131,12 +132,18 @@ async function iniciarServidor() {
       host: modoKiosk ? '127.0.0.1' : '0.0.0.0',
     })
 
+    if (modoKiosk && process.env.KIOSK_PRONTO_ARQUIVO) {
+      await writeFile(process.env.KIOSK_PRONTO_ARQUIVO, '', { flag: 'wx' })
+    }
+
     console.log(
       `Servidor rodando em http://${modoKiosk ? '127.0.0.1' : '0.0.0.0'}:${porta} (modo: ${process.env.MODO_OPERACAO || 'local'})`
     )
 
     if (!modoWeb) {
-      if (modoKiosk) void sincronizarCatalogoInicial()
+      if (modoKiosk) {
+        void sincronizarCatalogoInicial({ atualizarFallbackExistente: false })
+      }
 
       reenviarPendentes({ respeitarBackoff: true }).catch((erro) => {
         console.error('Erro ao reenviar resultados:', erro)
