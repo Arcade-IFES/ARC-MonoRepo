@@ -220,7 +220,8 @@ The player can pause a running match with P or Esc (or the on-screen pause butto
 ### Edge Cases
 
 - **Question bank missing or empty**: the title screen shows a clear warning ("Perguntas não encontradas.
-  Verifique o arquivo perguntas.js.") and "Jogar" is disabled; the game must not crash.
+  Verifique o arquivo questoes.json (ou perguntas.js).", updated by `specs/002-snake-pacote-plataforma/`) and
+  "Jogar" is disabled; the game must not crash.
 - **Question bank smaller than a match needs**: when every question has been used in the match, the drawing
   restarts from the full bank with the same balanced-subject rule.
 - **Malformed question entry** (missing statement, fewer than four alternatives, or no explanation): the game
@@ -377,12 +378,15 @@ The player can pause a running match with P or Esc (or the on-screen pause butto
 
 **Question bank and content**
 
-- **FR-051**: Questions MUST be read from a separate file, `perguntas.js`, in the shared format `{ q, a, e, m }`
-  defined by the constitution, so an educator can edit them without changing game code.
+- **FR-051**: *Superseded by `specs/002-snake-pacote-plataforma/` (FR-005, FR-006).* ~~Questions MUST be read
+  from a separate file, `perguntas.js`, in the shared format `{ q, a, e, m }` defined by the constitution, so an
+  educator can edit them without changing game code.~~ Questions are now read from `questoes.json`; `perguntas.js`
+  stays, unchanged, as the fallback when `questoes.json` cannot be read (opening by double-click).
 - **FR-052**: The game MUST draw questions balanced by subject (`m`) and MUST NOT repeat a question in a match
   until all valid questions have been used.
-- **FR-053**: If `perguntas.js` is missing, empty, or has no valid question, the game MUST show "Perguntas não
-  encontradas. Verifique o arquivo perguntas.js." and MUST disable "Jogar".
+- **FR-053**: *Superseded by `specs/002-snake-pacote-plataforma/`.* If no bank (`questoes.json`, or the
+  `perguntas.js` fallback) has a valid question, the game MUST show "Perguntas não encontradas. Verifique o arquivo
+  questoes.json (ou perguntas.js)." and MUST disable "Jogar".
 - **FR-054**: The game MUST ship with at least 60 original questions covering at least 5 subjects of general
   knowledge and high-school content for Ifes students, each with a short explanation.
 - **FR-055**: Alternatives MUST NOT exceed 40 characters and statements MUST NOT exceed 160 characters.
