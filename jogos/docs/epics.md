@@ -109,10 +109,11 @@ Scenario: Professor adiciona uma questão no formato combinado
 ### Dúvidas
 
 - Qual valor de `nivel` a turma usa (por exemplo "ensino médio")? [NEEDS CLARIFICATION]
-- Quem entra em `autores` de cada jogo (nomes do grupo ou apelidos)? [NEEDS CLARIFICATION]
-- O banco do Snake continua também em `perguntas.js`, que a constituição do G4 exige, ou passa a existir só no
-  formato da plataforma? A resposta mexe em `contratos/CONSTITUICAO-JOGOS.md` e vai para os quatro grupos.
-  [NEEDS CLARIFICATION]
+- ~~Quem entra em `autores`?~~ Resolvido em 28/11: Murilo Dias, Caio Chiabai e Arthur, nos dois jogos.
+  Falta o sobrenome do Arthur. [NEEDS CLARIFICATION]
+- O Snake hoje guarda as perguntas em `jogos/Snake/perguntas.js` (formato `q, a, e, m` da constituição do G4).
+  Ele passa a ler só o banco no formato da plataforma, ou mantém os dois? Manter os dois cria duas fontes de
+  verdade; tirar o `perguntas.js` contraria a constituição, e essa decisão é dos quatro grupos. [NEEDS CLARIFICATION]
 
 ---
 
