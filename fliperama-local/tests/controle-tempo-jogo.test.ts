@@ -10,7 +10,7 @@ import {
   registrarSaidaEmSegundoPlano,
   verificarCaminhoJogo,
   type BuscarRecurso,
-  type MotivoTimeout,
+  type MotivoSaida,
   type Relogio,
 } from '../src/pages/Jogo/controleTempoJogo'
 
@@ -47,10 +47,10 @@ function criarRelogioSimulado() {
 
 function montar() {
   const simulado = criarRelogioSimulado()
-  const timeouts: MotivoTimeout[] = []
+  const timeouts: MotivoSaida[] = []
   const controle = criarControleTempoJogo({
     relogio: simulado.relogio,
-    aoTimeout: (motivo) => timeouts.push(motivo),
+    aoSair: (motivo) => timeouts.push(motivo),
   })
   return { ...simulado, timeouts, controle }
 }
@@ -221,4 +221,24 @@ test('verificarCaminhoJogo: não-ok falha; ok, HEAD sem suporte e erro de rede n
     'indeterminado',
   )
   assert.deepEqual(chamadas[0], { url: '/jogos/x/index.html', method: 'HEAD' })
+})
+
+test('abandono passa pelo mesmo aoSair dos timeouts, uma vez só', () => {
+  const { controle, avancar, timeouts, pendentes } = montar()
+  controle.iniciar()
+  controle.aoCarregar()
+  assert.equal(controle.abandonar(), true)
+  assert.equal(controle.abandonar(), false)
+  assert.equal(pendentes(), 0)
+  avancar(LIMITE_PARTIDA_MS)
+  assert.deepEqual(timeouts, ['abandono'])
+  assert.equal(controle.aoReceberPlacar(), false)
+})
+
+test('encerrar (desmontagem) não chama aoSair', () => {
+  const { controle, timeouts } = montar()
+  controle.iniciar()
+  controle.encerrar()
+  assert.equal(controle.abandonar(), false)
+  assert.deepEqual(timeouts, [])
 })

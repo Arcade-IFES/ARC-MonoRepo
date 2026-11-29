@@ -66,7 +66,7 @@ function Jogo({
       callbacks.current.onSair(motivo)
     }
 
-    const controleAtual = criarControleTempoJogo({ aoTimeout: concluirSaida })
+    const controleAtual = criarControleTempoJogo({ aoSair: concluirSaida })
     controle.current = controleAtual
     controleAtual.iniciar()
 
@@ -109,9 +109,7 @@ function Jogo({
       if (acao.tipo !== 'sair') return
 
       event.preventDefault()
-      if (controleAtual.encerrar()) {
-        concluirSaida('abandono')
-      }
+      controleAtual.abandonar()
     }
 
     window.addEventListener('message', receberMensagem)
@@ -138,12 +136,7 @@ function Jogo({
   }
 
   function sairPeloBotao() {
-    const controleAtual = controle.current
-    if (controleAtual === null || !controleAtual.encerrar()) return
-
-    limparIframe(iframe.current)
-    registrarSaidaEmSegundoPlano(callbacks.current.enviarLog, 'abandono', jogo.id)
-    onSair('abandono')
+    controle.current?.abandonar()
   }
 
   return (

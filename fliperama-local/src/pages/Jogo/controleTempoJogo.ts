@@ -27,8 +27,13 @@ export type ControleTempoJogo = {
    */
   aoReceberPlacar: () => boolean
   /**
-   * Saída do jogo por qualquer motivo: cancela os contadores.
+   * Escape ou botão de saída: encerra e chama `aoSair('abandono')`.
    * Retorna false se já estava encerrado (saída duplicada).
+   */
+  abandonar: () => boolean
+  /**
+   * Desmontagem da tela: só cancela os contadores, sem chamar `aoSair`.
+   * Retorna false se já estava encerrado.
    */
   encerrar: () => boolean
   /**
@@ -40,14 +45,15 @@ export type ControleTempoJogo = {
 }
 
 export type OpcoesControleTempo = {
-  aoTimeout: (motivo: MotivoTimeout) => void
+  /** Único ponto de saída sem placar: timeouts, falha do recurso e abandono. */
+  aoSair: (motivo: MotivoSaida) => void
   relogio?: Relogio
   limiteCarregamentoMs?: number
   limitePartidaMs?: number
 }
 
 export function criarControleTempoJogo({
-  aoTimeout,
+  aoSair,
   relogio = relogioPadrao,
   limiteCarregamentoMs = LIMITE_CARREGAMENTO_MS,
   limitePartidaMs = LIMITE_PARTIDA_MS,
@@ -67,7 +73,7 @@ export function criarControleTempoJogo({
     contador = relogio.setTimeout(() => {
       contador = null
       estado = 'encerrado'
-      aoTimeout(motivo)
+      aoSair(motivo)
     }, ms)
   }
 
@@ -88,6 +94,13 @@ export function criarControleTempoJogo({
       estado = 'encerrado'
       return true
     },
+    abandonar() {
+      if (estado === 'encerrado') return false
+      cancelarContador()
+      estado = 'encerrado'
+      aoSair('abandono')
+      return true
+    },
     encerrar() {
       if (estado === 'encerrado') return false
       cancelarContador()
@@ -98,7 +111,7 @@ export function criarControleTempoJogo({
       if (estado !== 'carregando' && estado !== 'jogando') return false
       cancelarContador()
       estado = 'encerrado'
-      aoTimeout('timeout_carregamento')
+      aoSair('timeout_carregamento')
       return true
     },
     estado: () => estado,
