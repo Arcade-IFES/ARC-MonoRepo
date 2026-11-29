@@ -229,13 +229,14 @@
   #revisao { width: min(560px, 100%); text-align: left; }
   .rev-item { border-left: 4px solid var(--ruim); background: var(--painel); border-radius: 4px; padding: 6px 10px; margin-bottom: 8px; font-size: 0.9rem; }
   .rev-item p + p { margin-top: 4px; }
-  #iniciais {
+  #apelido {
     font: inherit;
     font-size: 2rem;
     text-align: center;
-    letter-spacing: 0.4em;
-    width: 7ch;
-    padding: 6px 4px 6px 12px;
+    letter-spacing: 0.1em;
+    width: 12ch;
+    max-width: 100%;
+    padding: 6px 8px;
     color: var(--ouro);
     background: #000;
     border: 3px solid var(--borda);
@@ -360,16 +361,16 @@
       <h3>Revisão das perguntas</h3>
       <div id="revisao-lista"></div>
     </div>
-    <div id="bloco-iniciais" hidden>
-      <p class="destaque">Novo recorde!</p>
-      <label for="iniciais">Digite suas iniciais</label>
-      <p><input id="iniciais" type="text" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text"></p>
+    <div id="bloco-apelido" hidden>
+      <p id="apelido-recorde" class="destaque" hidden>Novo recorde!</p>
+      <label for="apelido">Digite seu apelido: de 1 a 9 letras ou números</label>
+      <p><input id="apelido" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" inputmode="text" aria-describedby="apelido-erro"></p>
+      <p id="apelido-erro" class="aviso-erro" role="alert" hidden></p>
       <div class="botoes">
-        <button id="btn-salvar" class="botao" type="button" disabled>Salvar</button>
+        <button id="btn-confirmar" class="botao" type="button">Confirmar</button>
         <button id="btn-pular" class="botao sec" type="button">Pular</button>
       </div>
     </div>
-    <p id="msg-armazenamento" class="aviso-erro" hidden>Ranking indisponível neste navegador.</p>
     <div id="bloco-fim-botoes" class="botoes">
       <button id="btn-de-novo" class="botao" type="button">Jogar de novo</button>
       <button id="btn-fim-ranking" class="botao sec" type="button">Ranking</button>
@@ -381,7 +382,6 @@
     <h2>Ranking</h2>
     <p id="ranking-vazio" class="suave" hidden>Nenhum recorde ainda.</p>
     <ol id="ranking-lista"></ol>
-    <p id="ranking-msg" class="aviso-erro" hidden>Ranking indisponível neste navegador.</p>
     <div class="botoes">
       <button id="btn-ranking-jogar" class="botao" type="button">Jogar</button>
       <button id="btn-ranking-menu" class="botao sec" type="button">Menu</button>
@@ -397,6 +397,9 @@
 
 // ===== SEÇÃO: constantes =====
 const VERSAO = "1.0.0";
+const ID_JOGO = "snake-banco-de-dados";   // igual ao id do game.json
+const TEMA = "Bancos de Dados";           // igual ao tema do game.json
+const APELIDO_MAXIMO = 9;
 
 const COLUNAS = 20;
 const LINHAS = 20;
@@ -509,6 +512,7 @@ function criarPartida() {
     efeito: null,
     posCiclo: 0,
     registros: [],
+    duracao: 0,                          // segundos de partida, sem contar a pausa
     fim: false,
     ganhou: false
   };
@@ -752,18 +756,9 @@ function registrarResposta(p, perg, indice) {
   return { resultado: resultado, efeito: efeito, bonus: bonus };
 }
 
-// ----- ranking -----
-function entradaValida(e) {
-  return !!e && typeof e.i === "string" && /^[A-Z]{3}$/.test(e.i) &&
-    Number.isInteger(e.p) && e.p > 0 && Number.isInteger(e.t);
-}
-
+// ----- ranking (só da sessão aberta: fica na memória e some ao fechar o jogo) -----
 function ordenarRanking(lista) {
   return lista.slice().sort(function (a, b) { return (b.p - a.p) || (a.t - b.t); }).slice(0, RANKING_MAXIMO);
-}
-
-function normalizarRanking(lista) {
-  return Array.isArray(lista) ? ordenarRanking(lista.filter(entradaValida)) : [];
 }
 
 function qualifica(pontos, lista) {
@@ -774,6 +769,32 @@ function qualifica(pontos, lista) {
 
 function inserirNoRanking(lista, entrada) {
   return ordenarRanking(lista.concat([entrada]));
+}
+
+// ----- placar para o fliperama (contrato de submissão, seção 5) -----
+// Devolve o que o jogador precisa corrigir, ou null se o apelido vale.
+function erroDoApelido(apelido) {
+  if (apelido.length === 0) return "Digite um apelido de 1 a " + APELIDO_MAXIMO + " letras ou números.";
+  if (apelido.length > APELIDO_MAXIMO) {
+    return "O apelido tem " + apelido.length + " caracteres. Use no máximo " + APELIDO_MAXIMO + ".";
+  }
+  if (!/^[A-Z0-9]+$/.test(apelido)) return "Use só letras de A a Z e números.";
+  return null;
+}
+
+function montarPlacar(p) {
+  const acertos = p.registros.filter(function (r) { return r.resultado === "CERTA"; }).length;
+  return {
+    type: "PLACAR",
+    jogo: ID_JOGO,
+    payload: {
+      pontos: p.pontos,
+      duracao_s: Math.round(p.duracao),
+      acertos: acertos,
+      erros: p.registros.length - acertos,
+      tema: TEMA
+    }
+  };
 }
 
 // ===== SEÇÃO: testes =====
@@ -1133,14 +1154,25 @@ testar("ranking: qualifica, ordena, desempata e corta em 10", function () {
   afirmar(empate[0].i === "OLD", "mais antigo primeiro no empate");
 });
 
-testar("ranking: validação ao carregar", function () {
-  afirmar(normalizarRanking(null).length === 0 && normalizarRanking("x").length === 0, "formato errado vira lista vazia");
-  const lista = normalizarRanking([
-    { i: "ABC", p: 10, t: 1 }, { i: "ab", p: 10, t: 1 }, { i: "ABCD", p: 10, t: 1 },
-    { i: "AB1", p: 10, t: 1 }, { i: "ABC", p: 0, t: 1 }, { i: "ABC", p: 1.5, t: 1 },
-    { i: "ABC", p: 5, t: "x" }, null, { i: "ZZZ", p: 20, t: 2 }
-  ]);
-  afirmar(lista.length === 2 && lista[0].i === "ZZZ", "descarta entradas inválidas");
+testar("apelido: de 1 a 9 letras A-Z ou números", function () {
+  ["A", "ANA", "JOGADOR01", "123456789"].forEach(function (a) { afirmar(erroDoApelido(a) === null, a + " vale"); });
+  afirmar(/1 a 9/.test(erroDoApelido("")), "vazio pede de 1 a 9");
+  afirmar(/10 caracteres.*máximo 9/.test(erroDoApelido("ABCDEFGHIJ")), "10 caracteres pede no máximo 9");
+  ["ana", "AN A", "JOÃO", "A-B"].forEach(function (a) { afirmar(/A a Z/.test(erroDoApelido(a) || ""), a + " recusado"); });
+});
+
+testar("placar: mensagem PLACAR do contrato", function () {
+  const p = criarPartida();
+  p.pontos = 230;
+  p.duracao = 61.6;
+  p.registros = [{ resultado: "CERTA" }, { resultado: "ERRADA" }, { resultado: "TEMPO" }, { resultado: "CERTA" }];
+  const m = montarPlacar(p);
+  afirmar(m.type === "PLACAR" && m.jogo === "snake-banco-de-dados", "tipo e id do jogo");
+  const d = m.payload;
+  afirmar(d.pontos === 230 && d.duracao_s === 62 && d.acertos === 2 && d.erros === 2 && d.tema === "Bancos de Dados", "pontos, duração, acertos, erros e tema");
+  afirmar(Object.keys(d).join() === "pontos,duracao_s,acertos,erros,tema", "só os campos do contrato");
+  const zero = montarPlacar(criarPartida()).payload;
+  afirmar(zero.pontos === 0 && zero.duracao_s === 0 && zero.acertos === 0 && zero.erros === 0, "partida vazia manda zeros");
 });
 
 function executarTestes() {
@@ -1163,55 +1195,24 @@ function executarTestes() {
 }
 // ===== FIM DOS TESTES =====
 
-// ===== SEÇÃO: armazenamento =====
-const CHAVE_RANKING = "snake.ranking";
-const CHAVE_MUDO = "snake.mudo";
-let armazenamentoOk = false;
+// ===== SEÇÃO: fliperama =====
+// O jogo não guarda nada na máquina (RJ-18): ranking e mudo ficam só na memória da sessão.
+// Dentro do fliperama, o contêiner manda ARCADE_INIT ao abrir o jogo; o PLACAR vai só para essa origem.
+// Aberto direto no navegador, não há ARCADE_INIT e nada é enviado.
+let origemArcade = null;
 
-function testarArmazenamento() {
-  try {
-    const teste = "snake.teste";
-    localStorage.setItem(teste, "1");
-    localStorage.removeItem(teste);
-    return true;
-  } catch (erro) {
-    return false;
-  }
+function ouvirFliperama() {
+  window.addEventListener("message", function (e) {
+    if (window.parent === window || e.source !== window.parent) return;
+    if (!e.data || e.data.type !== "ARCADE_INIT") return;
+    if (typeof e.origin === "string" && e.origin !== "null") origemArcade = e.origin;
+  });
 }
 
-function carregarRanking() {
-  try {
-    const texto = localStorage.getItem(CHAVE_RANKING);
-    if (!texto) return [];
-    return normalizarRanking(JSON.parse(texto));
-  } catch (erro) {
-    return [];
-  }
-}
-
-function salvarRanking(lista) {
-  try {
-    localStorage.setItem(CHAVE_RANKING, JSON.stringify(lista));
-    return true;
-  } catch (erro) {
-    return false;
-  }
-}
-
-function carregarMudo() {
-  try {
-    return localStorage.getItem(CHAVE_MUDO) === "1";
-  } catch (erro) {
-    return false;
-  }
-}
-
-function salvarMudo(valor) {
-  try {
-    localStorage.setItem(CHAVE_MUDO, valor ? "1" : "0");
-  } catch (erro) {
-    // sem armazenamento: a escolha vale só até fechar a página
-  }
+function enviarPlacar(mensagem) {
+  if (!origemArcade) return false;
+  window.parent.postMessage(mensagem, origemArcade);
+  return true;
 }
 
 // ===== SEÇÃO: áudio =====
@@ -1253,7 +1254,6 @@ function aplicarMudo() {
 
 function alternarMudo() {
   mudo = !mudo;
-  salvarMudo(mudo);
   aplicarMudo();
   iniciarAudio();
 }
@@ -1456,18 +1456,18 @@ let tempoPergunta = 0;
 let esperaResultado = 0;
 let contagem = 0;
 let ultimoQuadro = 0;
-let iniciaisPendentes = false;
+let placarPendente = null;           // PLACAR da partida que acabou, até o apelido ser confirmado
 let destaqueRanking = null;
 let temporizadorAviso = null;
 const cacheHud = {};
 
 const TELA_DO_ESTADO = {
   TITULO: "tela-titulo", PAUSADO: "tela-pausa", CONTAGEM: "tela-contagem", PERGUNTA: "tela-pergunta",
-  RESULTADO: "tela-resultado", FIM: "tela-fim", INICIAIS: "tela-fim", RANKING: "tela-ranking"
+  RESULTADO: "tela-resultado", FIM: "tela-fim", APELIDO: "tela-fim", RANKING: "tela-ranking"
 };
 const FOCO_DA_TELA = {
   TITULO: "btn-jogar", PAUSADO: "btn-continuar", RESULTADO: "btn-resultado", FIM: "btn-de-novo",
-  INICIAIS: "iniciais", RANKING: "btn-ranking-jogar"
+  APELIDO: "apelido", RANKING: "btn-ranking-jogar"
 };
 
 function $(id) { return document.getElementById(id); }
@@ -1658,45 +1658,51 @@ function terminarPartida() {
     }
   }
 
-  ranking = carregarRanking();
-  iniciaisPendentes = armazenamentoOk && qualifica(p.pontos, ranking);
-  $("msg-armazenamento").hidden = armazenamentoOk;
-  $("bloco-iniciais").hidden = !iniciaisPendentes;
-  $("bloco-fim-botoes").hidden = iniciaisPendentes;
-  $("iniciais").value = "";
-  $("btn-salvar").disabled = true;
-  mudarEstado(iniciaisPendentes ? "INICIAIS" : "FIM");
+  placarPendente = montarPlacar(p);
+  $("apelido-recorde").hidden = !qualifica(p.pontos, ranking);
+  $("bloco-apelido").hidden = false;
+  $("bloco-fim-botoes").hidden = true;
+  $("apelido").value = "";
+  mostrarErroApelido(null);
+  mudarEstado("APELIDO");
 }
 
-function salvarIniciais() {
-  if (estado !== "INICIAIS") return;
-  const iniciais = $("iniciais").value;
-  if (!/^[A-Z]{3}$/.test(iniciais)) return;
-  const entrada = { i: iniciais, p: partida.pontos, t: Date.now() };
-  const nova = inserirNoRanking(ranking, entrada);
-  if (salvarRanking(nova)) {
-    ranking = nova;
-    destaqueRanking = entrada.t;
-    mostrarRanking();
-  } else {
-    iniciaisPendentes = false;
-    $("bloco-iniciais").hidden = true;
-    $("bloco-fim-botoes").hidden = false;
-    $("msg-armazenamento").hidden = false;
-    mudarEstado("FIM");
+function mostrarErroApelido(mensagem) {
+  const el = $("apelido-erro");
+  el.textContent = mensagem || "";
+  el.hidden = !mensagem;
+  $("apelido").setAttribute("aria-invalid", mensagem ? "true" : "false");
+}
+
+function confirmarApelido() {
+  if (estado !== "APELIDO" || !placarPendente) return;
+  const apelido = $("apelido").value;
+  const erro = erroDoApelido(apelido);
+  if (erro) {
+    mostrarErroApelido(erro);
+    $("apelido").focus({ preventScroll: true });
+    return;
   }
+  enviarPlacar(placarPendente);
+  const pontos = placarPendente.payload.pontos;
+  placarPendente = null;
+  if (qualifica(pontos, ranking)) {
+    const entrada = { i: apelido, p: pontos, t: Date.now() };
+    ranking = inserirNoRanking(ranking, entrada);
+    destaqueRanking = entrada.t;
+  }
+  mostrarRanking();
 }
 
-function pularIniciais() {
-  if (estado !== "INICIAIS") return;
-  iniciaisPendentes = false;
-  $("bloco-iniciais").hidden = true;
+function pularApelido() {
+  if (estado !== "APELIDO") return;
+  placarPendente = null;
+  $("bloco-apelido").hidden = true;
   $("bloco-fim-botoes").hidden = false;
   mudarEstado("FIM");
 }
 
 function mostrarRanking() {
-  if (estado !== "INICIAIS" || !iniciaisPendentes) ranking = carregarRanking();
   const lista = $("ranking-lista");
   lista.textContent = "";
   ranking.forEach(function (e, i) {
@@ -1706,14 +1712,16 @@ function mostrarRanking() {
     li.appendChild(texto("span", "", String(e.p)));
     lista.appendChild(li);
   });
-  $("ranking-vazio").hidden = ranking.length > 0 || !armazenamentoOk;
-  $("ranking-msg").hidden = armazenamentoOk;
+  $("ranking-vazio").hidden = ranking.length > 0;
   $("btn-ranking-jogar").disabled = bancoValido.length === 0;
   mudarEstado("RANKING");
   destaqueRanking = null;
 }
 
 function atualizar(dt) {
+  if (partida && (estado === "JOGANDO" || estado === "PERGUNTA" || estado === "RESULTADO" || estado === "CONTAGEM")) {
+    partida.duracao += dt;
+  }
   if (estado === "JOGANDO") {
     const d = deltaDeJogo(estado, dt);
     avancarEfeito(partida, d);
@@ -1778,7 +1786,7 @@ function ativarPrimario() {
 
 function aoTeclar(e) {
   if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (estado === "INICIAIS") return;
+  if (estado === "APELIDO") return;   // o campo do apelido trata as próprias teclas
   const k = e.key;
   if (k === "m" || k === "M") {
     if (!e.repeat) alternarMudo();
@@ -1862,18 +1870,19 @@ function ligarEntrada() {
   $("btn-fim-menu").addEventListener("click", irParaMenu);
   $("btn-ranking-jogar").addEventListener("click", iniciarPartida);
   $("btn-ranking-menu").addEventListener("click", irParaMenu);
-  $("btn-salvar").addEventListener("click", salvarIniciais);
-  $("btn-pular").addEventListener("click", pularIniciais);
+  $("btn-confirmar").addEventListener("click", confirmarApelido);
+  $("btn-pular").addEventListener("click", pularApelido);
 
-  const campo = $("iniciais");
+  const campo = $("apelido");
   campo.addEventListener("input", function () {
-    campo.value = campo.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3);
-    $("btn-salvar").disabled = campo.value.length !== 3;
+    // maiúsculas e só A-Z e 0-9; o tamanho é conferido ao confirmar, para mostrar o que corrigir
+    campo.value = campo.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    mostrarErroApelido(null);
   });
   campo.addEventListener("keydown", function (e) {
     // o mesmo Enter não pode chegar ao tratador global, que já veria a tela do ranking
     e.stopPropagation();
-    if (e.key === "Enter" && campo.value.length === 3) { e.preventDefault(); salvarIniciais(); }
+    if (e.key === "Enter") { e.preventDefault(); confirmarApelido(); }
   });
 
   // pausa automática ao sair da página
@@ -1895,9 +1904,7 @@ function iniciar() {
   $("versao").textContent = "v" + VERSAO;
   $("titulo-versao").textContent = "v" + VERSAO;
 
-  armazenamentoOk = testarArmazenamento();
-  mudo = carregarMudo();
-  ranking = carregarRanking();
+  ouvirFliperama();
 
   $("btn-jogar").disabled = true;
 
