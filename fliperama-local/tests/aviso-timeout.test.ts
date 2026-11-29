@@ -35,3 +35,15 @@ test('catálogo segue navegável por setas e Enter com o aviso na tela', () => {
     jogo: jogos[1],
   })
 })
+
+test('Escape repetido (tecla segurada) não tira o jogador do catálogo', () => {
+  assert.deepEqual(processarTeclaCatalogo('Escape', jogos, 0, null, true), { tipo: 'nenhuma' })
+  assert.deepEqual(processarTeclaCatalogo('Escape', [], 0, 'erro', true), { tipo: 'nenhuma' })
+  assert.deepEqual(processarTeclaCatalogo('Escape', jogos, 0, null, false), {
+    tipo: 'voltar_inicio',
+  })
+  assert.deepEqual(processarTeclaCatalogo('ArrowRight', jogos, 0, null, true), {
+    tipo: 'selecionar_indice',
+    indice: 1,
+  })
+})

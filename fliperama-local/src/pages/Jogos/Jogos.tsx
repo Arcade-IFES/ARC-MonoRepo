@@ -78,6 +78,7 @@ function Jogos({ onSelecionarJogo, onVoltarInicio, aviso = null, onLimparAviso }
         jogos,
         jogoSelecionado,
         erro,
+        event.repeat,
       )
 
       if (aviso !== null && acaoLimpaAviso(acao)) {
