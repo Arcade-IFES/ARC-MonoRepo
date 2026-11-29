@@ -22,6 +22,19 @@ Este jogo foi desenvolvido por **Caio Chiabai de Oliveira** como projeto acadêm
 - Imagem de capa: criada especialmente para este projeto.
 - Tecnologias utilizadas: HTML, CSS, JavaScript, Canvas 2D e JSON.
 
+## Fontes tipográficas
+
+As fontes vão dentro do pacote, na pasta `fontes/`, para o jogo funcionar sem internet. Os arquivos WOFF2
+(subconjunto latino) vêm dos pacotes npm `@fontsource/press-start-2p` e `@fontsource/nunito`, versão 5.3.0.
+
+- **Press Start 2P** (peso 400) — Copyright 2012 The Press Start 2P Project Authors (cody@zone38.net), com o nome
+  reservado "Press Start 2P".
+- **Nunito** (pesos 400, 700 e 900) — Copyright 2014 The Nunito Project Authors (https://github.com/googlefonts/nunito).
+
+As duas fontes são licenciadas pela SIL Open Font License, versão 1.1. A licença acompanha os arquivos e está em
+https://openfontlicense.org. As fontes podem ser usadas, copiadas e redistribuídas com o jogo; não podem ser vendidas
+sozinhas, e uma versão modificada não pode usar o nome reservado.
+
 ## Fontes de pesquisa
 
 As fontes consultadas aparecem individualmente no campo `fonte` de cada questão em `questoes.json`. Foram utilizados sites institucionais, museus, universidades, órgãos públicos, acervos e organizações responsáveis por prêmios ou pesquisas.
