@@ -12,6 +12,7 @@ import { registrarRotaResultados } from './routes/resultados'
 import { registrarRotaLogs } from './routes/logs'
 
 const fastify = Fastify()
+const modoKiosk = process.env.MODO_KIOSK === '1'
 
 await fastify.register(cors, {
   origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
@@ -21,6 +22,20 @@ await fastify.register(fastifyStatic, {
   root: path.resolve('./data/jogos'),
   prefix: '/arquivos-jogos/',
 })
+
+if (modoKiosk) {
+  await fastify.register(fastifyStatic, {
+    root: path.resolve('./dist'),
+    decorateReply: false,
+  })
+
+  // O frontend também usa /jogos/ para os arquivos do catálogo em modo local.
+  await fastify.register(fastifyStatic, {
+    root: path.resolve('./data/jogos'),
+    prefix: '/jogos/',
+    decorateReply: false,
+  })
+}
 
 fastify.get('/health', async () => {
   return {
@@ -81,6 +96,14 @@ export async function criarApp() {
   return fastify
 }
 
+async function sincronizarCatalogoInicial() {
+  try {
+    await executarSyncSeguro()
+  } catch (erro) {
+    console.error('Não foi possível atualizar os jogos. Usando o catálogo local.', erro)
+  }
+}
+
 async function iniciarServidor() {
   try {
     const modoWeb = process.env.MODO_OPERACAO === 'web'
@@ -90,10 +113,8 @@ async function iniciarServidor() {
       await prepararCatalogo()
       await prepararFilaResultados()
 
-      try {
-        await executarSyncSeguro()
-      } catch (erro) {
-        console.error('Não foi possível atualizar os jogos. Usando o catálogo local.', erro)
+      if (!modoKiosk) {
+        await sincronizarCatalogoInicial()
       }
 
       const { syncIntervalMs } = obterConfiguracaoG1()
@@ -107,14 +128,16 @@ async function iniciarServidor() {
 
     await fastify.listen({
       port: porta,
-      host: '0.0.0.0',
+      host: modoKiosk ? '127.0.0.1' : '0.0.0.0',
     })
 
     console.log(
-      `Servidor rodando em http://0.0.0.0:${porta} (modo: ${process.env.MODO_OPERACAO || 'local'})`
+      `Servidor rodando em http://${modoKiosk ? '127.0.0.1' : '0.0.0.0'}:${porta} (modo: ${process.env.MODO_OPERACAO || 'local'})`
     )
 
     if (!modoWeb) {
+      if (modoKiosk) void sincronizarCatalogoInicial()
+
       reenviarPendentes({ respeitarBackoff: true }).catch((erro) => {
         console.error('Erro ao reenviar resultados:', erro)
       })
