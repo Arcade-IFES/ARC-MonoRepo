@@ -122,13 +122,6 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
   }
 
   function aoPressionarTecla(event: ReactKeyboardEvent<HTMLElement>) {
-    // Esc segurado ao pular o voto não deve cancelar a identificação recém-aberta.
-    if (event.key === 'Escape' && deveIgnorarRepeticao(event.repeat)) {
-      event.preventDefault()
-      event.stopPropagation()
-      return
-    }
-
     if (
       event.key === 'Enter' &&
       (deveIgnorarRepeticao(event.repeat) ||
@@ -139,10 +132,15 @@ function Identificacao({ onContinuar, onCancelar, obterAberturaMs }: identificac
       return
     }
 
-    const acao = decidirTeclaIdentificacao(event.key, campoAtual)
+    const acao = decidirTeclaIdentificacao(event.key, campoAtual, event.repeat)
     if (acao.tipo === 'nenhuma') return
 
     event.preventDefault()
+
+    if (acao.tipo === 'ignorar') {
+      event.stopPropagation()
+      return
+    }
 
     if (acao.tipo === 'cancelar') {
       onCancelar()

@@ -8,6 +8,7 @@ import {
   JANELA_ENTER_ABERTURA_MS,
   MENSAGEM_CONFIG_INDISPONIVEL,
   MENSAGEM_MATRICULA_INVALIDA,
+  ORDEM_CAMPOS,
 } from '../src/pages/Identificacao/controleIdentificacao'
 import { MENSAGEM_APELIDO_BLOQUEADO, MENSAGEM_APELIDO_INVALIDO } from '../src/service/validarApelido'
 
@@ -101,6 +102,16 @@ test('decidirTeclaIdentificacao percorre os campos com setas e cancela com Esc',
   })
   assert.deepEqual(decidirTeclaIdentificacao('Escape', 'anonimo'), { tipo: 'cancelar' })
   assert.deepEqual(decidirTeclaIdentificacao('Enter', 'apelido'), { tipo: 'nenhuma' })
+})
+
+test('Esc repetido na identificação é consumido sem cancelar em qualquer campo', () => {
+  for (const campo of ORDEM_CAMPOS) {
+    assert.deepEqual(decidirTeclaIdentificacao('Escape', campo, true), { tipo: 'ignorar' })
+    assert.deepEqual(decidirTeclaIdentificacao('Escape', campo, false), { tipo: 'cancelar' })
+  }
+  assert.deepEqual(decidirTeclaIdentificacao('ArrowDown', 'apelido', true), {
+    tipo: 'focar', campo: 'salvar',
+  })
 })
 
 test('deveIgnorarEnterAbertura cobre o Enter herdado da tela anterior', () => {

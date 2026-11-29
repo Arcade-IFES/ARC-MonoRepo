@@ -36,9 +36,11 @@ test('setas percorrem as notas de 1 a 5 e Enter confirma a nota escolhida', () =
       tipo: 'identificar', avaliacao: nota,
     })
   }
-  for (const tecla of ['Escape', 'Enter', 'ArrowRight', 'ArrowLeft']) {
+  for (const tecla of ['Escape', 'Enter']) {
     assert.deepEqual(decidirTeclaResultado(tecla, 3, true), { tipo: 'nenhuma' })
   }
+  assert.deepEqual(decidirTeclaResultado('ArrowRight', 3, true), { tipo: 'selecionar', nota: 4 })
+  assert.deepEqual(decidirTeclaResultado('ArrowLeft', 3, true), { tipo: 'selecionar', nota: 2 })
   assert.deepEqual(decidirTeclaResultado('a', 3), { tipo: 'nenhuma' })
 })
 

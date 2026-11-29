@@ -92,7 +92,7 @@ export async function registrarRotaResultados(
         apelido,
         jogoId: resultado.jogoId,
         pontuacao: resultado.pontuacao,
-        ...extras,
+        ...(resultado.avaliacao !== undefined ? { avaliacao: resultado.avaliacao } : {}),
         jogadoEm: new Date().toISOString(),
       }
       console.log('[MODO WEB] Placar recebido (log):', JSON.stringify(resultadoWeb))

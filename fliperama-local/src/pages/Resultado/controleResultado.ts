@@ -8,7 +8,7 @@ export function decidirTeclaResultado(
   notaAtual: number,
   repetida = false
 ): AcaoResultado {
-  if (repetida) return { tipo: 'nenhuma' }
+  if (repetida && (tecla === 'Escape' || tecla === 'Enter')) return { tipo: 'nenhuma' }
   if (tecla === 'Escape') return { tipo: 'identificar', avaliacao: null }
   if (tecla === 'Enter') return { tipo: 'identificar', avaliacao: notaAtual }
   if (tecla === 'ArrowRight') return { tipo: 'selecionar', nota: notaAtual < 5 ? notaAtual + 1 : 1 }
