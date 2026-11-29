@@ -1,14 +1,19 @@
 {
-  "id": "mulheres-que-transformaram-o-mundo",
-  "titulo": "Mulheres que transformaram o mundo",
+  "id": "orbita-do-saber",
+  "nome": "Órbita do Saber",
+  "versao": "1.1.6",
+  "autores": [
+    "Murilo Dias",
+    "Caio Chiabai",
+    "Arthur Valentim"
+  ],
   "descricao": "Quiz educativo sobre mulheres revolucionárias, cientistas, artistas, escritoras e lideranças que protagonizaram mudanças históricas.",
-  "autoria": "Órbita do Saber",
-  "idioma": "pt-BR",
-  "arquivoPrincipal": "index.html",
-  "bancoQuestoes": "questoes.json",
+  "controles": "Setas ← → ou A e D movem a nave, espaço atira, B solta a bomba, P ou Esc pausa, M liga ou desliga o som",
+  "entrada": "index.html",
   "capa": "capa.png",
-  "creditos": "CREDITOS.md",
-  "totalQuestoes": 100,
-  "modo": "quiz offline",
-  "versao": "1.0.0"
+  "classico_referencia": "Space Invaders",
+  "mecanica": "tiro",
+  "tema": "Mulheres que transformaram o mundo",
+  "nivel": "ensino médio técnico",
+  "questoes": "questoes.json"
 }
