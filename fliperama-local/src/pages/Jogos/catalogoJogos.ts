@@ -70,3 +70,15 @@ export function processarTeclaCatalogo(
 
   return { tipo: 'nenhuma' }
 }
+
+/**
+ * O aviso de timeout some quando o jogador navega no catálogo,
+ * abre outro jogo ou volta ao início.
+ */
+export function acaoLimpaAviso(acao: AcaoTeclaCatalogo): boolean {
+  return (
+    acao.tipo === 'selecionar_indice' ||
+    acao.tipo === 'iniciar_jogo' ||
+    acao.tipo === 'voltar_inicio'
+  )
+}
