@@ -27,22 +27,33 @@ export type ControleTempoJogo = {
    */
   aoReceberPlacar: () => boolean
   /**
-   * Saída do jogo por qualquer motivo: cancela os contadores.
+   * Escape ou botão de saída: encerra e chama `aoSair('abandono')`.
    * Retorna false se já estava encerrado (saída duplicada).
    */
+  abandonar: () => boolean
+  /**
+   * Desmontagem da tela: só cancela os contadores, sem chamar `aoSair`.
+   * Retorna false se já estava encerrado.
+   */
   encerrar: () => boolean
+  /**
+   * O recurso do jogo respondeu com erro (ex.: 404): encerra já como
+   * timeout_carregamento. Retorna false se já estava encerrado.
+   */
+  aoFalharCarregamento: () => boolean
   estado: () => EstadoTempoJogo
 }
 
 export type OpcoesControleTempo = {
-  aoTimeout: (motivo: MotivoTimeout) => void
+  /** Único ponto de saída sem placar: timeouts, falha do recurso e abandono. */
+  aoSair: (motivo: MotivoSaida) => void
   relogio?: Relogio
   limiteCarregamentoMs?: number
   limitePartidaMs?: number
 }
 
 export function criarControleTempoJogo({
-  aoTimeout,
+  aoSair,
   relogio = relogioPadrao,
   limiteCarregamentoMs = LIMITE_CARREGAMENTO_MS,
   limitePartidaMs = LIMITE_PARTIDA_MS,
@@ -62,7 +73,7 @@ export function criarControleTempoJogo({
     contador = relogio.setTimeout(() => {
       contador = null
       estado = 'encerrado'
-      aoTimeout(motivo)
+      aoSair(motivo)
     }, ms)
   }
 
@@ -83,10 +94,24 @@ export function criarControleTempoJogo({
       estado = 'encerrado'
       return true
     },
+    abandonar() {
+      if (estado === 'encerrado') return false
+      cancelarContador()
+      estado = 'encerrado'
+      aoSair('abandono')
+      return true
+    },
     encerrar() {
       if (estado === 'encerrado') return false
       cancelarContador()
       estado = 'encerrado'
+      return true
+    },
+    aoFalharCarregamento() {
+      if (estado !== 'carregando' && estado !== 'jogando') return false
+      cancelarContador()
+      estado = 'encerrado'
+      aoSair('timeout_carregamento')
       return true
     },
     estado: () => estado,
@@ -143,5 +168,40 @@ export const SRC_IFRAME_VAZIO = 'about:blank'
 export function limparIframe(frame: { src: string } | null | undefined): void {
   if (frame && frame.src !== SRC_IFRAME_VAZIO) {
     frame.src = SRC_IFRAME_VAZIO
+  }
+}
+
+export type ResultadoVerificacaoCaminho = 'ok' | 'falhou' | 'indeterminado'
+
+export type RespostaVerificacao = { ok: boolean; status: number }
+
+export type BuscarRecurso = (
+  url: string,
+  init: { method: 'HEAD'; cache: 'no-store'; signal?: AbortSignal },
+) => Promise<RespostaVerificacao>
+
+/** Servidor que não aceita HEAD: não dá para concluir nada. */
+const STATUS_SEM_SUPORTE_HEAD = new Set([405, 501])
+
+/**
+ * Confere o `caminho` do jogo pela janela pai, em paralelo ao iframe.
+ * O iframe em sandbox dispara `load` até numa página 404, então só essa
+ * conferência separa "não existe" de "carregou".
+ * - resposta não-ok → 'falhou' (vira timeout_carregamento)
+ * - falha de rede, CORS, HEAD não suportado ou cancelamento → 'indeterminado'
+ *   (fica valendo o contador de 15 s / 5 min)
+ */
+export async function verificarCaminhoJogo(
+  caminho: string,
+  buscar: BuscarRecurso,
+  signal?: AbortSignal,
+): Promise<ResultadoVerificacaoCaminho> {
+  try {
+    const resposta = await buscar(caminho, { method: 'HEAD', cache: 'no-store', signal })
+    if (resposta.ok) return 'ok'
+    if (STATUS_SEM_SUPORTE_HEAD.has(resposta.status)) return 'indeterminado'
+    return 'falhou'
+  } catch {
+    return 'indeterminado'
   }
 }

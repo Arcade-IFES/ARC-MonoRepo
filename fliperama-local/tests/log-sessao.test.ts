@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
@@ -121,4 +121,33 @@ test('POST /logs com MODO_OPERACAO=web só escreve no console e retorna 204', as
     }
     assert.equal(entradas.includes('logs'), false)
   }, 'web')
+})
+
+test('POST /logs com falha de disco responde 500 sem detalhe técnico e registra no console', async () => {
+  await comPastaTemporaria(async () => {
+    // "data/logs" como arquivo faz o mkdir/append falhar
+    await mkdir('data', { recursive: true })
+    await writeFile('data/logs', 'não é pasta')
+    const erroOriginal = console.error
+    const mensagens: unknown[][] = []
+    console.error = (...args: unknown[]) => {
+      mensagens.push(args)
+    }
+    try {
+      const app = await criarApp()
+      const resposta = await app.inject({
+        method: 'POST',
+        url: '/logs',
+        payload: { motivo: 'abandono', jogoId: 'jogo-x' },
+      })
+      assert.equal(resposta.statusCode, 500)
+      assert.deepEqual(resposta.json(), {
+        sucesso: false,
+        erro: 'Não foi possível registrar o evento.',
+      })
+      assert.equal(mensagens.length, 1)
+    } finally {
+      console.error = erroOriginal
+    }
+  })
 })

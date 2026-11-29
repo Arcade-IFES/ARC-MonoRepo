@@ -5,10 +5,13 @@ import { GameFrame } from './GameFrame'
 import { extrairPlacarDaMensagemAtiva, sendArcadeInitMessage } from './arcadeMessages'
 import type { DadosPlacar } from './extrairPontuacao'
 import {
+  LIMITE_CARREGAMENTO_MS,
   criarControleTempoJogo,
   decidirTeclaJogo,
   limparIframe,
   registrarSaidaEmSegundoPlano,
+  verificarCaminhoJogo,
+  type BuscarRecurso,
   type ControleTempoJogo,
   type EnviarLog,
   type MotivoSaida,
@@ -21,15 +24,24 @@ type JogoProps = {
   /** Saída sem placar (abandono ou timeout): o App volta ao catálogo. */
   onSair: (motivo: MotivoSaida) => void
   enviarLog?: EnviarLog
+  buscarRecurso?: BuscarRecurso
 }
 
-function Jogo({ jogo, onFinalizar, onSair, enviarLog = registrarEventoSessao }: JogoProps) {
+const buscarRecursoPadrao: BuscarRecurso = (url, init) => fetch(url, init)
+
+function Jogo({
+  jogo,
+  onFinalizar,
+  onSair,
+  enviarLog = registrarEventoSessao,
+  buscarRecurso = buscarRecursoPadrao,
+}: JogoProps) {
   const iframe = useRef<HTMLIFrameElement>(null)
   const controle = useRef<ControleTempoJogo | null>(null)
-  const callbacks = useRef({ onFinalizar, onSair, enviarLog })
+  const callbacks = useRef({ onFinalizar, onSair, enviarLog, buscarRecurso })
 
   useLayoutEffect(() => {
-    callbacks.current = { onFinalizar, onSair, enviarLog }
+    callbacks.current = { onFinalizar, onSair, enviarLog, buscarRecurso }
   })
 
   useLayoutEffect(() => {
@@ -54,9 +66,27 @@ function Jogo({ jogo, onFinalizar, onSair, enviarLog = registrarEventoSessao }: 
       callbacks.current.onSair(motivo)
     }
 
-    const controleAtual = criarControleTempoJogo({ aoTimeout: concluirSaida })
+    const controleAtual = criarControleTempoJogo({ aoSair: concluirSaida })
     controle.current = controleAtual
     controleAtual.iniciar()
+
+    // Caminho inválido (404) também dispara load no iframe em sandbox:
+    // a janela pai confere o recurso dentro dos 15 s de carregamento.
+    const cancelarVerificacao = new AbortController()
+    const limiteVerificacao = setTimeout(
+      () => cancelarVerificacao.abort(),
+      LIMITE_CARREGAMENTO_MS,
+    )
+    void verificarCaminhoJogo(
+      jogo.caminho,
+      callbacks.current.buscarRecurso,
+      cancelarVerificacao.signal,
+    ).then((resultado) => {
+      clearTimeout(limiteVerificacao)
+      if (resultado === 'falhou' && !cancelarVerificacao.signal.aborted) {
+        controleAtual.aoFalharCarregamento()
+      }
+    })
 
     function receberMensagem(event: MessageEvent) {
       const placar = extrairPlacarDaMensagemAtiva(
@@ -79,9 +109,7 @@ function Jogo({ jogo, onFinalizar, onSair, enviarLog = registrarEventoSessao }: 
       if (acao.tipo !== 'sair') return
 
       event.preventDefault()
-      if (controleAtual.encerrar()) {
-        concluirSaida('abandono')
-      }
+      controleAtual.abandonar()
     }
 
     window.addEventListener('message', receberMensagem)
@@ -90,12 +118,14 @@ function Jogo({ jogo, onFinalizar, onSair, enviarLog = registrarEventoSessao }: 
     return () => {
       window.removeEventListener('message', receberMensagem)
       window.removeEventListener('keydown', aoPressionarTecla)
+      clearTimeout(limiteVerificacao)
+      cancelarVerificacao.abort()
       controleAtual.encerrar()
       if (controle.current === controleAtual) {
         controle.current = null
       }
     }
-  }, [jogo.id])
+  }, [jogo.id, jogo.caminho])
 
   function inicializarJogo(event: SyntheticEvent<HTMLIFrameElement>) {
     const controleAtual = controle.current
@@ -106,12 +136,7 @@ function Jogo({ jogo, onFinalizar, onSair, enviarLog = registrarEventoSessao }: 
   }
 
   function sairPeloBotao() {
-    const controleAtual = controle.current
-    if (controleAtual === null || !controleAtual.encerrar()) return
-
-    limparIframe(iframe.current)
-    registrarSaidaEmSegundoPlano(callbacks.current.enviarLog, 'abandono', jogo.id)
-    onSair('abandono')
+    controle.current?.abandonar()
   }
 
   return (

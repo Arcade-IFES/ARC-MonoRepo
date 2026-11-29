@@ -31,7 +31,14 @@ export function processarTeclaCatalogo(
   jogos: Jogo[],
   jogoSelecionado: number,
   erro: string | null,
+  repetida = false,
 ): AcaoTeclaCatalogo {
+  // Escape segurado: a repetição automática vinda da tela de jogo não pode
+  // tirar o jogador do catálogo.
+  if (tecla === 'Escape' && repetida) {
+    return { tipo: 'nenhuma' }
+  }
+
   if (tecla === 'Escape') {
     return { tipo: 'voltar_inicio' }
   }

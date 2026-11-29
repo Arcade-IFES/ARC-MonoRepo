@@ -8,7 +8,9 @@ import {
   decidirTeclaJogo,
   limparIframe,
   registrarSaidaEmSegundoPlano,
-  type MotivoTimeout,
+  verificarCaminhoJogo,
+  type BuscarRecurso,
+  type MotivoSaida,
   type Relogio,
 } from '../src/pages/Jogo/controleTempoJogo'
 
@@ -45,10 +47,10 @@ function criarRelogioSimulado() {
 
 function montar() {
   const simulado = criarRelogioSimulado()
-  const timeouts: MotivoTimeout[] = []
+  const timeouts: MotivoSaida[] = []
   const controle = criarControleTempoJogo({
     relogio: simulado.relogio,
-    aoTimeout: (motivo) => timeouts.push(motivo),
+    aoSair: (motivo) => timeouts.push(motivo),
   })
   return { ...simulado, timeouts, controle }
 }
@@ -177,4 +179,66 @@ test('limparIframe aponta o iframe para about:blank e tolera ausência', () => {
   assert.equal(frame.src, 'about:blank')
   limparIframe(null)
   limparIframe(undefined)
+})
+
+test('recurso com erro (404) encerra como timeout_carregamento antes dos 15 s', () => {
+  const { controle, avancar, timeouts, pendentes } = montar()
+  controle.iniciar()
+  controle.aoCarregar() // a página 404 também dispara load no iframe
+  avancar(2_000)
+  assert.equal(controle.aoFalharCarregamento(), true)
+  assert.deepEqual(timeouts, ['timeout_carregamento'])
+  assert.equal(pendentes(), 0)
+  assert.equal(controle.aoFalharCarregamento(), false)
+  assert.equal(controle.aoReceberPlacar(), false)
+  avancar(LIMITE_PARTIDA_MS)
+  assert.deepEqual(timeouts, ['timeout_carregamento'])
+})
+
+test('falha de recurso depois da saída é ignorada', () => {
+  const { controle, timeouts } = montar()
+  controle.iniciar()
+  controle.encerrar()
+  assert.equal(controle.aoFalharCarregamento(), false)
+  assert.deepEqual(timeouts, [])
+})
+
+test('verificarCaminhoJogo: não-ok falha; ok, HEAD sem suporte e erro de rede não concluem', async () => {
+  const chamadas: Array<{ url: string; method: string }> = []
+  const responder = (ok: boolean, status: number): BuscarRecurso => async (url, init) => {
+    chamadas.push({ url, method: init.method })
+    return { ok, status }
+  }
+  assert.equal(await verificarCaminhoJogo('/jogos/x/index.html', responder(true, 200)), 'ok')
+  assert.equal(await verificarCaminhoJogo('/jogos/x/index.html', responder(false, 404)), 'falhou')
+  assert.equal(await verificarCaminhoJogo('/jogos/x/index.html', responder(false, 500)), 'falhou')
+  assert.equal(await verificarCaminhoJogo('/jogos/x/index.html', responder(false, 405)), 'indeterminado')
+  assert.equal(await verificarCaminhoJogo('/jogos/x/index.html', responder(false, 501)), 'indeterminado')
+  assert.equal(
+    await verificarCaminhoJogo('/jogos/x/index.html', async () => {
+      throw new TypeError('Failed to fetch')
+    }),
+    'indeterminado',
+  )
+  assert.deepEqual(chamadas[0], { url: '/jogos/x/index.html', method: 'HEAD' })
+})
+
+test('abandono passa pelo mesmo aoSair dos timeouts, uma vez só', () => {
+  const { controle, avancar, timeouts, pendentes } = montar()
+  controle.iniciar()
+  controle.aoCarregar()
+  assert.equal(controle.abandonar(), true)
+  assert.equal(controle.abandonar(), false)
+  assert.equal(pendentes(), 0)
+  avancar(LIMITE_PARTIDA_MS)
+  assert.deepEqual(timeouts, ['abandono'])
+  assert.equal(controle.aoReceberPlacar(), false)
+})
+
+test('encerrar (desmontagem) não chama aoSair', () => {
+  const { controle, timeouts } = montar()
+  controle.iniciar()
+  controle.encerrar()
+  assert.equal(controle.abandonar(), false)
+  assert.deepEqual(timeouts, [])
 })
