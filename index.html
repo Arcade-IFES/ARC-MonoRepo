@@ -247,12 +247,13 @@ let BANCO_OK = false;
 let BANCO_ERRO = "";
 const MIN_QUESTOES = 20;       // mínimo de questões válidas para liberar o jogo
 
-/* Uma questão vale se tiver enunciado, 4 alternativas, gabarito de 0 a 3,
-   explicação e fonte (contrato em specs/001-orbita-do-saber/contracts/questoes.md). */
+/* Formato da plataforma (jogos/docs/referencia/contrato-submissao-recreio-arcade.md):
+   uma questão vale se tiver id em texto, enunciado, 4 alternativas (uma por asteroide),
+   correta de 0 a 3, explicação e fonte (specs/001-orbita-do-saber/contracts/questoes.md). */
 function validarQuestao(p){
   const texto = v => typeof v === "string" && v.trim() !== "";
-  return !!p && texto(p.pergunta) && Array.isArray(p.alternativas) && p.alternativas.length === 4 &&
-    p.alternativas.every(texto) && Number.isInteger(p.resposta) && p.resposta >= 0 && p.resposta < 4 &&
+  return !!p && texto(p.id) && texto(p.enunciado) && Array.isArray(p.alternativas) && p.alternativas.length === 4 &&
+    p.alternativas.every(texto) && Number.isInteger(p.correta) && p.correta >= 0 && p.correta < 4 &&
     texto(p.explicacao) && texto(p.fonte);
 }
 
@@ -262,26 +263,33 @@ function prepararBanco(dados){
   const banco = [], descartadas = [];
   lista.forEach((p, i) => {
     if(!validarQuestao(p)){ descartadas.push(p && p.id !== undefined ? p.id : "posição " + i); return; }
-    banco.push({ q:p.pergunta, a:p.alternativas, e:p.explicacao, c:p.resposta, f:p.fonte, m:"mulheres" });
+    banco.push({ q:p.enunciado, a:p.alternativas, e:p.explicacao, c:p.correta, f:p.fonte, m:"mulheres" });
   });
   return { banco, descartadas };
+}
+
+/* Troca o banco em uso pelo conteúdo de um questoes.json já lido e atualiza a faixa do menu. */
+function aplicarBanco(dados){
+  const { banco, descartadas } = prepararBanco(dados);
+  if(descartadas.length) console.warn("Questões ignoradas em questoes.json (id):", descartadas.join(", "));
+  BANCO = banco;
+  BANCO_OK = BANCO.length >= MIN_QUESTOES;
+  BANCO_ERRO = BANCO_OK ? "" : "Banco de questões incompleto: só " + BANCO.length +
+    " questões válidas em questoes.json — o mínimo é " + MIN_QUESTOES + ".";
+  atualizarStatusBanco();
 }
 
 async function carregarBanco(){
   try{
     const resposta = await fetch("questoes.json", {cache:"no-store"});
     if(!resposta.ok) throw new Error("questoes.json não encontrado");
-    const { banco, descartadas } = prepararBanco(await resposta.json());
-    if(descartadas.length) console.warn("Questões ignoradas em questoes.json (id):", descartadas.join(", "));
-    BANCO = banco;
-    BANCO_OK = BANCO.length >= MIN_QUESTOES;
-    BANCO_ERRO = BANCO_OK ? "" : "Só " + BANCO.length + " questões válidas em questoes.json — o mínimo é " + MIN_QUESTOES + ".";
+    aplicarBanco(await resposta.json());
   }catch(e){
     BANCO = [];
     BANCO_OK = false;
     BANCO_ERRO = "Não foi possível carregar questoes.json — abra o jogo por um servidor local.";
+    atualizarStatusBanco();
   }
-  atualizarStatusBanco();
 }
 
 function atualizarStatusBanco(){
@@ -1566,21 +1574,71 @@ teste("pontos em dobro dobram o multiplicador efetivo", () => {
   comG(gFalso({ multi:3, dobro:1 }), () => { igual(mult(), 6); marcar(10); igual(g.pontos, 60); });
 });
 
-teste("banco aceita mais de 100 questões e descarta as inválidas", () => {
-  const boa = i => ({ id:i, pergunta:"P" + i, alternativas:["a","b","c","d"], resposta:0, explicacao:"e", fonte:"https://x" });
-  const lista = Array.from({length:101}, (_, i) => boa(i));
-  lista.push(Object.assign(boa(200), { fonte:"" }));
-  lista.push(Object.assign(boa(201), { alternativas:["a","b","c"] }));
-  lista.push(Object.assign(boa(202), { resposta:4 }));
+/* questão completa no formato da plataforma */
+const questaoBoa = i => ({ id:"q" + i, enunciado:"P" + i, alternativas:["a","b","c","d"], correta:2,
+  explicacao:"e", fonte:"https://x" });
+const lerJson = async arq => { const r = await fetch(arq, {cache:"no-store"}); if(!r.ok) throw new Error(arq + " não carregou"); return r.json(); };
+/* troca o banco em uso só durante fn e devolve o estado e a faixa do menu como estavam */
+async function comBanco(dados, fn){
+  const antes = [BANCO, BANCO_OK, BANCO_ERRO];
+  try{ aplicarBanco(dados); await fn(); }
+  finally { [BANCO, BANCO_OK, BANCO_ERRO] = antes; atualizarStatusBanco(); }
+}
+
+teste("banco aceita mais de 100 questões, descarta as inválidas e mantém a correta", () => {
+  const lista = Array.from({length:101}, (_, i) => questaoBoa(i + 1));
+  lista.push(Object.assign(questaoBoa(200), { fonte:"" }));
+  lista.push(Object.assign(questaoBoa(201), { alternativas:["a","b","c"] }));
+  lista.push(Object.assign(questaoBoa(202), { correta:4 }));
+  lista.push(Object.assign(questaoBoa(203), { id:7 }));
+  lista.push({ id:"q204", pergunta:"P", alternativas:["a","b","c","d"], resposta:0, explicacao:"e", fonte:"https://x" });
   const r = prepararBanco({ questoes:lista });
   igual(r.banco.length, 101, "válidas");
-  igual(r.descartadas, [200, 201, 202], "descartadas");
-  igual(r.banco[0].f, "https://x", "fonte");
+  igual(r.descartadas, ["q200", "q201", "q202", 7, "q204"], "descartadas");
+  igual([r.banco[0].q, r.banco[0].c, r.banco[0].f], ["P1", 2, "https://x"], "enunciado, correta e fonte");
 });
 
-teste("questoes.json enviado é válido por inteiro", () => {
+/* Cenário: Pacote com os campos combinados é aceito */
+teste("game.json e questoes.json enviados seguem o contrato da plataforma", async () => {
+  const jogo = await lerJson("game.json"), dados = await lerJson("questoes.json");
+  const texto = v => typeof v === "string" && v.trim() !== "";
+  const faltando = ["id", "nome", "versao", "descricao", "controles", "entrada", "capa", "classico_referencia",
+    "mecanica", "tema", "nivel", "questoes"].filter(c => !texto(jogo[c]));
+  if(!Array.isArray(jogo.autores) || !jogo.autores.length || !jogo.autores.every(texto)) faltando.push("autores");
+  igual(faltando, [], "campos do manifesto");
+  igual([jogo.id, jogo.mecanica, jogo.entrada, jogo.capa, jogo.questoes],
+    ["orbita-do-saber", "tiro", "index.html", "capa.png", "questoes.json"], "valores do manifesto");
+  igual(jogo.versao, VERSAO, "versao do game.json igual à VERSAO");
+  igual([dados.tema, dados.nivel], [jogo.tema, jogo.nivel], "tema e nível do banco");
+  const r = prepararBanco(dados);
+  igual(r.descartadas, [], "questões fora do formato");
+  igual(new Set(dados.questoes.map(p => p.id)).size, dados.questoes.length, "ids únicos");
+  igual(r.banco.length >= MIN_QUESTOES, true, "mínimo de questões");
   if(!BANCO_OK) throw new Error("banco não carregou: " + BANCO_ERRO);
-  igual(BANCO.length >= MIN_QUESTOES, true);
+});
+
+/* Cenário: Banco com menos de 20 questões válidas */
+teste("banco com 19 questões válidas avisa que está incompleto e desativa INSERIR FICHA", async () => {
+  const lista = Array.from({length:19}, (_, i) => questaoBoa(i + 1));
+  lista.push(Object.assign(questaoBoa(20), { fonte:"" }));
+  await comBanco({ questoes:lista }, () => {
+    igual(el("stripTag").textContent, "ERRO", "faixa");
+    igual(el("stripText").textContent.startsWith("Banco de questões incompleto: só 19 questões válidas"), true,
+      "aviso: " + el("stripText").textContent);
+    igual(el("btnStart").disabled, true, "botão de iniciar");
+  });
+});
+
+/* Cenário: Professor adiciona uma questão no formato combinado */
+teste("professor adiciona a 101ª questão e o jogo informa 101 questões carregadas", async () => {
+  const dados = await lerJson("questoes.json");
+  igual(dados.questoes.length, 100, "banco enviado");
+  dados.questoes.push(questaoBoa(101));
+  await comBanco(dados, () => {
+    igual(el("stripText").textContent.startsWith("101 questões sobre mulheres carregadas"), true,
+      "faixa: " + el("stripText").textContent);
+    igual(el("btnStart").disabled, false, "botão de iniciar");
+  });
 });
 
 teste("prova fecha depois de PASSOS_FECHAR passos, e só com o jogo rodando", () => {
