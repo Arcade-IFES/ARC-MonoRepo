@@ -60,27 +60,41 @@ próprio navegador do seu aparelho: cada computador ou celular tem o seu.
 
 ## Como editar as perguntas
 
-As perguntas ficam no arquivo `perguntas.js`, separado do jogo. Abra-o em qualquer editor de texto. Cada
-pergunta tem este formato:
+O banco oficial é o arquivo `questoes.json`, no formato da plataforma Recreio Arcade. Abra-o em qualquer
+editor de texto. Cada questão tem este formato:
 
-```js
+```json
 {
-  q: "Qual é a função de uma chave primária?",
-  a: ["Identificar cada linha de forma única", "Ordenar a tabela por nome", "Criptografar os dados", "Apagar linhas repetidas sozinha"],
-  e: "A chave primária identifica cada linha de modo único, sem repetição.",
-  m: "Fundamentos"
+  "id": "q5",
+  "enunciado": "Qual é a função de uma chave primária?",
+  "alternativas": ["Identificar cada linha de forma única", "Ordenar a tabela por nome", "Criptografar os dados", "Apagar linhas repetidas sozinha"],
+  "correta": 0,
+  "explicacao": "A chave primária identifica cada linha de modo único, sem repetição.",
+  "fonte": "PostgreSQL 19 Documentation, seção 5.5.4 \"Primary Keys\". https://www.postgresql.org/docs/19/ddl-constraints.html",
+  "materia": "Fundamentos"
 }
 ```
 
-- `q`: o enunciado, com no máximo 160 caracteres.
-- `a`: as alternativas, com pelo menos 4 itens de até 40 caracteres cada. **A primeira é sempre a correta**:
-  o jogo embaralha ao mostrar. Se houver mais de 4, o jogo sorteia 3 erradas.
-- `e`: uma explicação curta, mostrada depois da resposta.
-- `m`: o tópico. O jogo alterna entre os tópicos e não repete uma pergunta até usar todas.
+- `id`: identificador único em texto (`q1`, `q2`...).
+- `enunciado`: no máximo 160 caracteres.
+- `alternativas`: pelo menos 4 itens de até 40 caracteres cada. O jogo embaralha ao mostrar e, se houver
+  mais de 4, sorteia 3 erradas.
+- `correta`: a posição da alternativa certa, contando a partir de 0.
+- `explicacao`: uma explicação curta, mostrada depois da resposta.
+- `fonte`: uma referência real que confirme a resposta (documentação oficial ou livro, com seção ou
+  endereço). Questão sem fonte é reprovada pela curadoria.
+- `materia`: o tópico. O jogo alterna entre os tópicos e não repete uma pergunta até usar todas.
 
-Perguntas fora desse formato são ignoradas (o console do navegador lista quais). Se o arquivo faltar ou não
-tiver nenhuma pergunta válida, a tela inicial mostra "Perguntas não encontradas. Verifique o arquivo
-perguntas.js." e o botão "Jogar" fica desativado.
+O `tema` e o `nivel` no começo do arquivo precisam ser iguais aos do `game.json`.
+
+Quando o jogo é aberto com dois cliques no `index.html`, o navegador não deixa ler o `questoes.json`. Nesse
+caso o jogo usa a reserva `perguntas.js`, com as mesmas perguntas no formato antigo (`q`, `a` com a certa
+primeiro, `e` e `m`). **Ao editar uma pergunta, edite os dois arquivos.** Para conferir que eles estão iguais,
+rode `node tests/conferir-questoes.mjs` nesta pasta.
+
+Perguntas fora do formato são ignoradas (o console do navegador lista quais). Se nenhum banco tiver
+pergunta válida, a tela inicial mostra "Perguntas não encontradas. Verifique o arquivo questoes.json (ou
+perguntas.js)." e o botão "Jogar" fica desativado.
 
 O jogo acompanha 60 perguntas de bancos de dados, em 6 tópicos, do mais inicial ao mais avançado:
 Fundamentos, Modelagem, SQL básico, SQL avançado, Transações e índices, e NoSQL e arquitetura.
@@ -94,7 +108,8 @@ automáticas das regras do jogo. A página mostra "ok" ou "falhou" para cada uma
 
 - **Código, arte e som:** feitos para este projeto. Os gráficos são desenhados pelo próprio jogo e os sons
   e a música são gerados na hora pelo navegador (Web Audio), sem arquivos de áudio.
-- **Perguntas:** escritas para este projeto, sem cópia de provas, livros ou de outros jogos.
+- **Perguntas:** escritas para este projeto, sem cópia de provas, livros ou de outros jogos. A referência que
+  confirma cada resposta está no campo `fonte` do `questoes.json`.
 - **Ferramenta de especificação:** [GitHub Spec Kit](https://github.com/github/spec-kit).
 
 ## Versões e publicação
@@ -121,5 +136,9 @@ especificação, o plano e as tarefas estão em `specs/001-snake-game/`.
 Arquivos do jogo:
 
 - `index.html`: o jogo inteiro (HTML, CSS e JavaScript, sem dependências)
-- `perguntas.js`: o banco de perguntas
+- `game.json`: o manifesto do jogo para a plataforma Recreio Arcade
+- `questoes.json`: o banco de perguntas oficial, com a fonte de cada uma
+- `perguntas.js`: a reserva do banco, usada quando o jogo é aberto com dois cliques
+- `capa.png`: a capa do jogo (captura da tela de título)
+- `tests/conferir-questoes.mjs`: confere que `questoes.json` e `perguntas.js` têm as mesmas perguntas
 - `.github/workflows/release.yml`: publicação automática das Releases
