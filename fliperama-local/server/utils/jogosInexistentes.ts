@@ -1,3 +1,12 @@
+/**
+ * ATENÇÃO: isto é um plugin do Vite, não código do Fastify.
+ *
+ * Só roda nos servidores do Vite (`npm run dev` / `start:local` e
+ * `vite preview`), registrado em `vite.config.ts`. O servidor Fastify
+ * (`server/server.ts`) não importa este arquivo. Ele fica em `server/utils/`
+ * só porque essa pasta já está no `include` do `tsconfig.node.json`, que
+ * também cobre o `vite.config.ts`.
+ */
 import { statSync } from 'node:fs'
 import path from 'node:path'
 import type { Plugin, Connect } from 'vite'
