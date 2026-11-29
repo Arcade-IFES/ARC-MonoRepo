@@ -51,9 +51,9 @@ All data lives in memory during a match; only the ranking and the sound preferen
 
 | Field | From `questoes.json` | Notes |
 |-------|----------------------|-------|
-| `q` | `pergunta` | statement |
+| `q` | `enunciado` | statement |
 | `a` | `alternativas` | exactly 4 |
-| `c` | `resposta` | index of the correct alternative |
+| `c` | `correta` | index of the correct alternative |
 | `e` | `explicacao` | explanation |
 | `f` | `fonte` | source URL |
 | `m` | — | subject, fixed as `"mulheres"` |
