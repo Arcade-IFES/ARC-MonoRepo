@@ -125,11 +125,12 @@
   .stat small{color:var(--dim); font-size:10.5px}
 
   #initials{
-    font-family:"Press Start 2P",monospace; font-size:26px; text-align:center;
-    width:190px; padding:12px 0; letter-spacing:12px; text-indent:12px;
+    font-family:"Press Start 2P",monospace; font-size:18px; text-align:center;
+    width:300px; padding:12px 0; letter-spacing:4px; text-indent:4px;
     background:#1e0f4a; border:2px solid var(--cyan); border-radius:9px; color:var(--cyan);
     text-transform:uppercase; outline:none;
   }
+  .layer p.erroApelido{min-height:1.5em; color:var(--magenta); font-weight:700}
 
   table.rank{width:min(520px,100%); border-collapse:collapse; font-size:13.5px}
   table.rank th{font-family:"Press Start 2P",monospace; font-size:8.5px; color:var(--dim);
@@ -214,8 +215,9 @@
         <div class="stat"><b id="nAcc">0%</b><small>precisão</small></div>
         <div class="stat"><b id="nQuiz">0/0</b><small>bônus</small></div>
       </div>
-      <p id="nameHint">Digite suas iniciais para entrar no ranking.</p>
-      <input id="initials" maxlength="3" autocomplete="off" spellcheck="false" placeholder="AAA">
+      <p id="nameHint">Digite um apelido de 1 a 9 letras ou números.</p>
+      <input id="initials" autocomplete="off" spellcheck="false" placeholder="APELIDO" aria-describedby="nameErro">
+      <p class="erroApelido" id="nameErro" role="alert"></p>
       <div class="row">
         <button class="btn" id="btnSave">GRAVAR PLACAR</button>
         <button class="btn ghost" id="btnSkip">PULAR</button>
@@ -245,6 +247,7 @@
 let BANCO = [];
 let BANCO_OK = false;
 let BANCO_ERRO = "";
+let TEMA = "";                 // tema do questoes.json, enviado no PLACAR
 const MIN_QUESTOES = 20;       // mínimo de questões válidas para liberar o jogo
 
 /* Formato da plataforma (jogos/docs/referencia/contrato-submissao-recreio-arcade.md):
@@ -273,6 +276,7 @@ function aplicarBanco(dados){
   const { banco, descartadas } = prepararBanco(dados);
   if(descartadas.length) console.warn("Questões ignoradas em questoes.json (id):", descartadas.join(", "));
   BANCO = banco;
+  TEMA = dados && typeof dados.tema === "string" ? dados.tema.trim() : "";
   BANCO_OK = BANCO.length >= MIN_QUESTOES;
   BANCO_ERRO = BANCO_OK ? "" : "Banco de questões incompleto: só " + BANCO.length +
     " questões válidas em questoes.json — o mínimo é " + MIN_QUESTOES + ".";
@@ -335,6 +339,53 @@ const ranking = {
   async carregar(){ return rankSessao.slice(); },
   async gravar(lista){ rankSessao = lista.slice(); }
 };
+
+/* =====================================================================
+   2b. FLIPERAMA
+   Contrato de submissão, seção 5 (jogos/docs/referencia/contrato-submissao-recreio-arcade.md).
+   O fliperama manda ARCADE_INIT ao abrir o iframe; o jogo guarda a origem dessa
+   mensagem e responde o PLACAR só para ela. Aberto direto no navegador não chega
+   ARCADE_INIT, e o fim de partida segue sem enviar nada.
+   ===================================================================== */
+const ID_JOGO = "orbita-do-saber";   // igual ao id do game.json
+const APELIDO_MAX = 9;
+let origemArcade = null;
+
+addEventListener("message", e => {
+  if(window.parent === window || e.source !== window.parent) return;
+  if(!e.data || e.data.type !== "ARCADE_INIT") return;
+  if(e.origin && e.origin !== "null") origemArcade = e.origin;
+});
+
+/* Apelido de 1 a 9 caracteres, só A-Z e 0-9. Minúsculas viram maiúsculas. */
+function validarApelido(texto){
+  const apelido = String(texto || "").trim().toUpperCase();
+  if(!apelido) return { ok:false, erro:"Digite um apelido de 1 a " + APELIDO_MAX + " letras ou números." };
+  if(apelido.length > APELIDO_MAX)
+    return { ok:false, erro:"O apelido tem " + apelido.length + " caracteres. Use no máximo " + APELIDO_MAX + "." };
+  if(!/^[A-Z0-9]+$/.test(apelido))
+    return { ok:false, erro:"Use só letras de A a Z e números, sem espaço, acento ou símbolo." };
+  return { ok:true, apelido };
+}
+
+/* payload do PLACAR: acertos e erros são das perguntas bônus da partida */
+function dadosPlacar(partida){
+  return {
+    pontos: partida.pontos,
+    duracao_s: Math.max(0, Math.round((partida.fimEm - partida.inicioEm) / 1000)),
+    acertos: partida.quizOk,
+    erros: partida.erradas.length,
+    tema: TEMA
+  };
+}
+
+/* Envia uma vez por partida, e só se o fliperama se apresentou com ARCADE_INIT. */
+function enviarPlacar(partida, alvo = window.parent, origem = origemArcade){
+  if(alvo === window || !origem || partida.placarEnviado) return false;
+  alvo.postMessage({ type:"PLACAR", jogo:ID_JOGO, payload:dadosPlacar(partida) }, origem);
+  partida.placarEnviado = true;
+  return true;
+}
 
 /* =====================================================================
    3. MOTOR
@@ -571,7 +622,8 @@ function iniciar(){
     dir:1, tremor:0, aura:null, fase:"intro", t:0, aviso:"", avisoT:0,
     sofreu:false, filaQuiz:montarFila(), quiz:null, pausado:"jogo",
     escudo:false, triplo:0, rapido:0, perf:0, dobro:0, bombas:0, premios:0,
-    especial:null, boss:null, chuva:null, meteoros:[]
+    especial:null, boss:null, chuva:null, meteoros:[],
+    inicioEm:performance.now(), fimEm:0, placarGravado:false, placarEnviado:false
   };
   estado = "jogo";
   fecharCamadas();
@@ -745,6 +797,7 @@ function mostrarExplicacao(texto){
 
 async function fim(){
   estado = "fim";
+  g.fimEm = performance.now();
   musica.parar(); jingleFim();
   const prec = g.disparos ? Math.round(g.acertos/g.disparos*100) : 0;
   el("nScore").textContent = g.pontos.toLocaleString("pt-BR");
@@ -765,10 +818,10 @@ async function fim(){
   listaRank = await ranking.carregar();
   const entra = entraNoRanking(listaRank, g.pontos);
   el("nameTitle").textContent = entra ? "Você entrou no ranking" : "Fim de jogo";
-  el("nameHint").textContent = entra
-    ? "Digite suas iniciais para gravar o placar."
-    : "Fora do top 10 desta vez. Grave assim mesmo e tente de novo.";
+  el("nameHint").textContent = (entra ? "" : "Fora do top 10 desta vez. ") +
+    "Digite um apelido de 1 a " + APELIDO_MAX + " letras ou números para gravar o placar.";
   el("initials").value = "";
+  el("nameErro").textContent = "";
   el("lyName").classList.add("on");
   setTimeout(() => el("initials").focus(), 120);
 }
@@ -778,11 +831,22 @@ function entraNoRanking(lista, pontos){
   return lista.length < 10 || pontos > lista[9].s;
 }
 
+/* Só confirma pela tela de apelido aberta (enquanto o fliperama ainda injeta o PLACAR
+   no fim(), essa tela não abre e o jogo não manda um segundo PLACAR).
+   Apelido fora da regra: não grava nem envia, e diz o que corrigir. */
 async function gravarPlacar(){
-  const nome = (el("initials").value || "AAA").toUpperCase()
-    .replace(/[^A-Z0-9]/g,"").padEnd(3,"A").slice(0,3);
+  if(!g || g.placarGravado || !el("lyName").classList.contains("on")) return;
+  const r = validarApelido(el("initials").value);
+  if(!r.ok){
+    el("nameErro").textContent = r.erro;
+    el("initials").focus();
+    return;
+  }
+  g.placarGravado = true;
+  el("nameErro").textContent = "";
+  enviarPlacar(g);
   const item = {
-    n:nome, s:g.pontos, w:g.onda,
+    n:r.apelido, s:g.pontos, w:g.onda,
     a:g.disparos ? Math.round(g.acertos/g.disparos*100) : 0,
     q:g.quizOk + "/" + g.quizTotal,
     d:new Date().toISOString().slice(0,10)
@@ -1515,6 +1579,7 @@ rotuloSom();
 el("btnRestart").onclick = iniciar;
 el("btnResume").onclick = () => { estado = g.pausado; el("lyPause").classList.remove("on"); audioPausa(false); };
 el("btnSave").onclick = gravarPlacar;
+el("initials").addEventListener("input", () => { el("nameErro").textContent = ""; });
 el("btnSkip").onclick = () => { el("lyName").classList.remove("on"); mostrarRank(null); };
 el("btnSeeRank").onclick = () => mostrarRank(null);
 el("btnBackMenu").onclick = () => { fecharCamadas(); el("lyMenu").classList.add("on"); estado = "menu"; };
@@ -1580,9 +1645,9 @@ const questaoBoa = i => ({ id:"q" + i, enunciado:"P" + i, alternativas:["a","b",
 const lerJson = async arq => { const r = await fetch(arq, {cache:"no-store"}); if(!r.ok) throw new Error(arq + " não carregou"); return r.json(); };
 /* troca o banco em uso só durante fn e devolve o estado e a faixa do menu como estavam */
 async function comBanco(dados, fn){
-  const antes = [BANCO, BANCO_OK, BANCO_ERRO];
+  const antes = [BANCO, BANCO_OK, BANCO_ERRO, TEMA];
   try{ aplicarBanco(dados); await fn(); }
-  finally { [BANCO, BANCO_OK, BANCO_ERRO] = antes; atualizarStatusBanco(); }
+  finally { [BANCO, BANCO_OK, BANCO_ERRO, TEMA] = antes; atualizarStatusBanco(); }
 }
 
 teste("banco aceita mais de 100 questões, descarta as inválidas e mantém a correta", () => {
@@ -1709,6 +1774,78 @@ teste("ligar e desligar o som não grava orbita_mudo", () => {
     alternarSom(); alternarSom();
     igual(localStorage.getItem("orbita_mudo"), null, "orbita_mudo");
   } finally { limparChavesOrbita(); }
+});
+
+/* ARC-6 (RE-21): placar enviado ao fliperama com apelido */
+function janelaFalsa(){ const msgs = []; return { msgs, postMessage(m, o){ msgs.push({ m, o }); } }; }
+const partidaFalsa = () => gFalso({ pontos:1230, onda:4, disparos:10, acertos:5, quizOk:3, quizTotal:5,
+  erradas:[{ q:"p", r:"r", e:"e" }, { q:"p2", r:"r2", e:"e2" }], inicioEm:1000, fimEm:96400,
+  placarGravado:false, placarEnviado:false });
+
+teste("apelido aceita de 1 a 9 letras ou números e recusa o resto com o motivo", () => {
+  igual(validarApelido("a1"), { ok:true, apelido:"A1" }, "minúsculas");
+  igual(validarApelido("ABCDEFGH9"), { ok:true, apelido:"ABCDEFGH9" }, "9 caracteres");
+  igual(validarApelido("").ok, false, "vazio");
+  igual(validarApelido("   ").ok, false, "só espaços");
+  igual(validarApelido("ABCDEFGHIJ").erro, "O apelido tem 10 caracteres. Use no máximo 9.", "10 caracteres");
+  igual(validarApelido("JOÃO").ok, false, "acento");
+  igual(validarApelido("AB C").ok, false, "espaço");
+});
+
+/* Cenário: Fim de partida dentro do fliperama envia o placar */
+teste("PLACAR leva pontos, duração, acertos, erros e tema, só para a origem do ARCADE_INIT, uma vez", () => {
+  const alvo = janelaFalsa(), p = partidaFalsa();
+  const antes = TEMA; TEMA = "Mulheres que transformaram o mundo";
+  try{
+    igual(enviarPlacar(p, alvo, "http://localhost:5173"), true, "enviou");
+    igual(enviarPlacar(p, alvo, "http://localhost:5173"), false, "não repete");
+  } finally { TEMA = antes; }
+  igual(alvo.msgs, [{ m:{ type:"PLACAR", jogo:"orbita-do-saber",
+    payload:{ pontos:1230, duracao_s:95, acertos:3, erros:2, tema:"Mulheres que transformaram o mundo" } },
+    o:"http://localhost:5173" }]);
+});
+
+teste("ARCADE_INIT de outra janela não define a origem do placar", () => {
+  const antes = origemArcade;
+  dispatchEvent(new MessageEvent("message", { data:{ type:"ARCADE_INIT" }, origin:"http://intruso", source:window }));
+  igual(origemArcade, antes);
+});
+
+/* Cenário: Apelido fora da regra */
+teste("apelido vazio ou com mais de 9 caracteres não envia o placar e mostra o que corrigir", () => {
+  const p = partidaFalsa(), enviados = [], enviarReal = enviarPlacar;
+  enviarPlacar = partida => { enviados.push(partida); return true; };
+  const tela = el("lyName"), aberta = tela.classList.contains("on");
+  tela.classList.add("on");
+  try{
+    for(const valor of ["", "ABCDEFGHIJ"]){
+      el("initials").value = valor; el("nameErro").textContent = "";
+      comG(p, () => { gravarPlacar(); });   // a recusa acontece antes de qualquer await
+      igual(el("nameErro").textContent !== "", true, "mensagem para " + JSON.stringify(valor));
+    }
+    igual([enviados.length, p.placarGravado], [0, false], "nada enviado nem gravado");
+  } finally {
+    enviarPlacar = enviarReal; tela.classList.toggle("on", aberta);
+    el("initials").value = ""; el("nameErro").textContent = "";
+  }
+});
+
+teste("sem a tela de apelido aberta, confirmar não grava nem envia", () => {
+  const p = partidaFalsa(), enviados = [], enviarReal = enviarPlacar;
+  enviarPlacar = partida => { enviados.push(partida); return true; };
+  try{
+    el("initials").value = "G4ARC";
+    comG(p, () => { gravarPlacar(); });
+    igual([enviados.length, p.placarGravado], [0, false]);
+  } finally { enviarPlacar = enviarReal; el("initials").value = ""; }
+});
+
+/* Cenário: Jogo aberto direto no navegador */
+teste("fora do fliperama o fim de partida não envia nada e não dá erro", () => {
+  const p = partidaFalsa();
+  igual(enviarPlacar(p, window, "http://localhost:5173"), false, "sem iframe");
+  igual(enviarPlacar(p, janelaFalsa(), null), false, "sem ARCADE_INIT");
+  igual(p.placarEnviado, false);
 });
 
 async function rodarTestes(){

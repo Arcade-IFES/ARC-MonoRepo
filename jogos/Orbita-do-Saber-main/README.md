@@ -16,7 +16,7 @@ Abra `index.html` para jogar. Como o jogo carrega `questoes.json`, use um servid
 
 Jogo arcade educativo em HTML, CSS e JavaScript puros, no estilo dos fliperamas dos anos 1980. O jogador pilota uma nave contra ondas de invasores e, a cada onda limpa, enfrenta um campo de asteroides com uma pergunta de conhecimentos gerais. Acertar rende pontos e um reforço de combate.
 
-O placar final entra em um ranking de dez posições com iniciais de três letras, como nas máquinas originais.
+O placar final entra em um ranking de dez posições com um apelido de 1 a 9 letras ou números.
 
 ---
 
@@ -154,9 +154,19 @@ Se o `questoes.json` estiver faltando, inválido ou com menos de 20 questões v�
 
 ## O ranking
 
-Guarda as dez melhores partidas com iniciais, pontos, onda alcançada, precisão de tiro e aproveitamento nas provas.
+Guarda as dez melhores partidas com apelido, pontos, onda alcançada, precisão de tiro e aproveitamento nas provas.
 
-O ranking vale **só para a sessão aberta**: fica na memória e some quando o jogo fecha. A máquina do fliperama é compartilhada e não pode guardar dado de jogador (RJ-18), então o jogo não grava placar, iniciais, recorde nem a escolha de som no navegador ou em arquivo.
+O ranking vale **só para a sessão aberta**: fica na memória e some quando o jogo fecha. A máquina do fliperama é compartilhada e não pode guardar dado de jogador (RJ-18), então o jogo não grava placar, apelido, recorde nem a escolha de som no navegador ou em arquivo.
+
+## No fliperama
+
+Ao abrir o jogo, o fliperama manda `ARCADE_INIT`; o jogo guarda a origem dessa mensagem. No fim da partida o jogador confirma um apelido de 1 a 9 caracteres (`A-Z` e `0-9`; vazio ou maior é recusado com o motivo na tela) e o jogo envia uma vez, só para aquela origem:
+
+```js
+{ type: "PLACAR", jogo: "orbita-do-saber", payload: { pontos, duracao_s, acertos, erros, tema } }
+```
+
+`acertos` e `erros` são das perguntas bônus da partida; `tema` vem do `questoes.json`. Aberto direto no navegador, não chega `ARCADE_INIT` e nada é enviado. Formato em `jogos/docs/referencia/contrato-submissao-recreio-arcade.md` (seção 5).
 
 ---
 
