@@ -77,8 +77,9 @@ another tab during play and expect an automatic pause.
 
 ### I. Failure modes
 
-1. Rename `perguntas.js`. Expect the warning "Perguntas não encontradas. Verifique o arquivo perguntas.js."
-   and a disabled "Jogar", with no crash.
+1. Open the game by double-click (so `questoes.json` cannot be read) and rename `perguntas.js`. Expect the
+   warning "Perguntas não encontradas. Verifique o arquivo questoes.json (ou perguntas.js)." and a disabled
+   "Jogar", with no crash. (Updated by `specs/002-snake-pacote-plataforma/`.)
 2. Turn off browser storage (private window or blocked site data). Expect the game to run and show "Ranking
    indisponível neste navegador." at game over.
 3. Disconnect the network and reload. Expect the game to run.
