@@ -7,18 +7,14 @@ Passo a passo para deixar a máquina do pátio pronta para a demonstração do F
 | Tema | Decisão | Motivo |
 | --- | --- | --- |
 | Hardware | Máquina real do pátio, x86_64 | Os testes já saem com os números da máquina que vai ficar no pátio. |
-| Sistema | Ubuntu 24.04 LTS com GNOME (sessão Wayland padrão) | Sistema conhecido pelo grupo, o que facilita preparar a máquina. |
+| Sistema | Ubuntu 24.04 LTS com GNOME em sessão Xorg | Sistema conhecido pelo grupo, o que facilita preparar a máquina. |
 | Navegador | Google Chrome `.deb` (repositório do Google) | O Chromium do Ubuntu só existe como snap, que demora mais para abrir. O motor é o mesmo e a opção `--kiosk` funciona igual. |
 | Node | Node 24 LTS via NodeSource | Fica em `/usr/bin/node` e não depende do shell interativo, ao contrário do nvm. |
 | Execução | `npm run build` e o Fastify serve `dist/` na porta 3000 | Um processo só, sem o servidor de desenvolvimento do Vite consumindo memória. |
 | Usuário | Usuário dedicado `arcade`, sem sudo, com login automático | Se alguém escapar do kiosk, cai numa conta sem privilégio. |
-| Bloqueio de atalhos | Só `gsettings` do GNOME | Configuração simples, sem mexer no Xorg. |
-| Inicialização | Um script no autostart do GNOME sobe o servidor e abre o Chrome | Mais simples de montar e de entender. |
+| Bloqueio de atalhos | Configuração do GNOME e `xbindkeys` | O X11 recebe as combinações antes do navegador e do iframe. |
+| Inicialização | O autostart do GNOME chama `scripts/kiosk.sh`, que sobe o servidor e supervisiona o navegador | O Chromium volta à atração se o processo encerrar. |
 | Plataforma de Gestão (G1) | Desligada na demo; `API_G1` aponta para um endereço sem serviço | Os placares ficam na fila local, o que demonstra a operação offline. |
-
-## Pré-requisito no código
-
-O `server/server.ts` hoje só serve `data/jogos` em `/arquivos-jogos/`. Antes de seguir este checklist, o servidor precisa passar a servir também o build do frontend (`dist/`) na raiz `/`. Sem essa mudança, abrir `http://localhost:3000` no Chrome não carrega a interface.
 
 ## 1. Instalar o Ubuntu
 
@@ -28,7 +24,7 @@ O `server/server.ts` hoje só serve `data/jogos` em `/arquivos-jogos/`. Antes de
 
    ```bash
    sudo apt update && sudo apt full-upgrade -y
-   sudo apt install -y git curl
+   sudo apt install -y git curl xbindkeys
    ```
 
 4. Em Configurações > Telas, ajustar a resolução para 1024×768 se o monitor 4:3 não vier assim por padrão.
@@ -91,49 +87,35 @@ EOF
 
 ## 6. Script de inicialização
 
-Ainda como `arcade`, criar `~/iniciar-quiosque.sh`:
+Selecione **Ubuntu on Xorg** no login do usuário `arcade` e configure os atalhos do GNOME conforme a próxima seção. Em seguida, na sessão gráfica e dentro de `fliperama-local/`, execute:
 
 ```bash
-cat > ~/iniciar-quiosque.sh <<'EOF'
-#!/usr/bin/env bash
-cd "$HOME/arcade/fliperama-local" || exit 1
-
-node --env-file=.env --import tsx server/server.ts >> "$HOME/fliperama-server.log" 2>&1 &
-
-until curl -sf http://localhost:3000/health > /dev/null; do
-  sleep 1
-done
-
-exec google-chrome \
-  --kiosk \
-  --no-first-run \
-  --noerrdialogs \
-  --disable-infobars \
-  --disable-session-crashed-bubble \
-  --disable-translate \
-  --password-store=basic \
-  http://localhost:3000
-EOF
-chmod +x ~/iniciar-quiosque.sh
+CHROMIUM_BIN=google-chrome ./scripts/kiosk.sh
 ```
 
-A opção `--password-store=basic` evita que o Chrome peça a senha do chaveiro do GNOME, o que acontece sempre que o login é automático.
+Com o executável `chromium` no PATH, basta executar `./scripts/kiosk.sh`. Use a porta 3000 no servidor ou defina `VITE_API_URL=http://localhost:<porta>` ao compilar o frontend se usar outra porta. O Fastify serve o build local e a sincronização ocorre em segundo plano.
 
-Registrar o script no autostart do GNOME:
+O script mantém um perfil separado, usa `--password-store=basic` para evitar o diálogo do chaveiro e reabre o Chromium na atração após seu encerramento. Se Fastify ou `xbindkeys` cair, o script preserva a janela existente e tenta recuperar o processo auxiliar. Use Ctrl+C no terminal que iniciou o script ou envie SIGTERM ao PID do script para encerrar também o navegador, o servidor e o bloqueio de atalhos.
+
+### Autostart do GNOME (RF-L19)
+
+Na conta `arcade`, crie a entrada abaixo. Em uma estação já configurada, ela substitui o mesmo arquivo `fliperama.desktop` e deixa de chamar `~/iniciar-quiosque.sh`. O GNOME executa o launcher na sessão gráfica e registra a saída dele e dos processos auxiliares em `~/fliperama-kiosk.log`.
 
 ```bash
 mkdir -p ~/.config/autostart
-cat > ~/.config/autostart/fliperama.desktop <<'EOF'
+entrada=$(mktemp ~/.config/autostart/.fliperama.XXXXXX)
+cat > "$entrada" <<'EOF' && mv -- "$entrada" ~/.config/autostart/fliperama.desktop
 [Desktop Entry]
 Type=Application
 Name=Fliperama Local
-Exec=/home/arcade/iniciar-quiosque.sh
+Exec=/usr/bin/env CHROMIUM_BIN=/usr/bin/google-chrome /bin/bash -c "exec /home/arcade/arcade/fliperama-local/scripts/kiosk.sh >> /home/arcade/fliperama-kiosk.log 2>&1"
 X-GNOME-Autostart-enabled=true
 EOF
-exit
 ```
 
-## 7. Bloquear atalhos do GNOME
+Conclua a configuração dos atalhos e do login automático nas seções 7 e 8 antes de reiniciar. Em uma estação que ainda roda o launcher anterior, use o reinício para encerrar os processos antigos antes de validar a nova entrada. Para testar o novo autostart, deixe o GNOME iniciar o launcher ao entrar na conta `arcade`.
+
+## 7. Bloquear atalhos na sessão do quiosque
 
 O `gsettings` precisa rodar dentro da sessão gráfica do `arcade`. Sair da conta do grupo, entrar como `arcade` pela tela de login, abrir um terminal (Ctrl+Alt+T) e executar:
 
@@ -175,6 +157,8 @@ Depois disso, o Ctrl+Alt+T deixa de funcionar na conta `arcade`. Para voltar a m
 
 Se alguma chave não existir na versão instalada, o `gsettings` mostra erro e segue para a próxima. Vale conferir com `gsettings list-keys <schema>`.
 
+No Xorg, `scripts/kiosk.sh` usa [xbindkeys](https://manpages.debian.org/bookworm/xbindkeys/xbindkeys.1.en.html) para consumir Ctrl+W, F11, Alt+F4 e Alt+Tab, inclusive quando o iframe está focado. A configuração acima libera Alt+F4 e Alt+Tab para essa captura. A página também cancela Ctrl+W e F11 quando o navegador entrega o evento ao React. Confirme na estação que nenhuma outra associação do GNOME disputa as quatro combinações.
+
 ## 8. Ativar o login automático
 
 De volta na conta do grupo, editar `/etc/gdm3/custom.conf` e deixar a seção `[daemon]` assim:
@@ -185,6 +169,8 @@ AutomaticLoginEnable=true
 AutomaticLogin=arcade
 ```
 
+O login automático pode reutilizar outra sessão. Antes de testar o boot, selecione **Ubuntu on Xorg** para a conta `arcade` e, depois de reiniciar, confirme que `XDG_SESSION_TYPE=x11` na sessão iniciada.
+
 Opcional: remover o aviso gráfico de atualizações para que ele não apareça por cima do jogo.
 
 ```bash
@@ -193,19 +179,27 @@ sudo apt purge -y update-notifier
 
 ## 9. Validação antes da demo
 
+As verificações abaixo estão pendentes na estação física. Use o navegador instalado na estação e confirme a sessão GNOME em Xorg antes de testar os atalhos, o chaveiro, a operação offline e o autostart no boot.
+
 | Teste | Como fazer | Resultado esperado |
 | --- | --- | --- |
-| Boot automático | Desligar puxando da tomada e ligar de novo | A tela de atração aparece sem ninguém tocar no teclado. |
+| Boot automático | Reiniciar a máquina com o login automático e a nova entrada do GNOME configurados | O GNOME inicia `scripts/kiosk.sh` na conta `arcade` em Xorg e o navegador abre direto na atração em tela cheia. |
+| Chaveiro | Observar a primeira abertura do navegador pelo autostart, inclusive com perfil dedicado novo em uma instalação nova | A atração fica visível sem pedido de senha do chaveiro. |
 | Memória | Pela conta do grupo, rodar `free -h` com o quiosque aberto e um jogo rodando | Anotar o valor. O orçamento do contexto do G3 prevê cerca de 700 MB para sistema e interface gráfica. |
-| Offline | Desconectar o cabo de rede e jogar uma partida | Painel e partida funcionam e o placar fica na fila. |
-| Escape | Testar Alt+Tab, Super, F11, Alt+F4, Ctrl+W | Ver a seção de riscos: Ctrl+W e talvez Alt+F4 fecham o Chrome. |
-| Log | `tail ~/fliperama-server.log` como `arcade` | Mensagem "Servidor rodando em <http://0.0.0.0:3000>". |
+| Offline | Com os jogos de fallback já em disco, desconectar a rede, reiniciar a máquina e jogar uma partida | O autostart abre a atração, o catálogo e a partida funcionam e o placar fica na fila. |
+| Escape | Testar Ctrl+W, Alt+F4, F11 e Alt+Tab com foco na página e no iframe. Conferir também Super e as variantes listadas abaixo. | As quatro combinações cobertas mantêm a aplicação em tela cheia. Registrar o comportamento das demais e confirmar setas, Enter e Escape. |
+| Recuperação | Encerrar o processo do Chromium pela conta de manutenção | O script abre outro processo na tela de atração. |
+| Queda de auxiliar | Encerrar Fastify e `xbindkeys`, um por vez, pela conta de manutenção | A janela permanece aberta, o auxiliar volta a responder e os atalhos voltam a ser capturados. |
+| Log | Conferir a saída do launcher ou `~/fliperama-kiosk.log` no autostart | Mensagem do Fastify escutando em `127.0.0.1`. Conferir a janela do Chromium visualmente. |
 
 ## Riscos aceitos
 
-- Ctrl+W fecha o Chrome. O próprio navegador trata o atalho e o `gsettings` não chega nele. Como o script não reabre o Chrome, a área de trabalho do `arcade` fica à mostra. O teste de escape do E3 lista esse atalho.
-- Ctrl+Alt+F3 e combinações parecidas abrem um TTY. Na sessão Wayland o `gsettings` não desliga isso. O TTY pede usuário e senha, e a conta `arcade` não tem sudo.
-- Se o processo do Node cair, o servidor só volta com a máquina reiniciada, porque não há reinício automático.
+- Ctrl+Alt+F3 e combinações parecidas abrem um TTY. Essas combinações ficam fora das quatro capturas do quiosque. O TTY pede usuário e senha, e a conta `arcade` não tem sudo.
+- `scripts/kiosk.sh` exige Xorg e recusa Wayland. Verifique o tipo de sessão após o login automático.
+- `xbindkeys` reserva quatro combinações para toda a sessão X11, inclusive terminais da conta `arcade`. O launcher supervisiona o processo. A captura de cada tecla e a aplicação das opções do GNOME precisam de teste na estação, pois conflitos com outro atalho podem deixar o processo ativo sem todas as capturas.
+- Ctrl+Shift+W, Ctrl+F4, Ctrl+Shift+Q, Ctrl+T e Ctrl+N ficam fora das quatro capturas. Verifique as variantes no Chromium em kiosk com foco na página e no iframe e registre o resultado.
+- Durante a queda de `xbindkeys`, pode haver uma janela sem a captura X11. Durante a queda do Fastify, a janela do navegador continua aberta e as requisições locais podem falhar até a recuperação.
+- Na primeira instalação, o catálogo pode ficar vazio enquanto os jogos são baixados. O launcher do quiosque abre o frontend antes da sincronização e utiliza os fallbacks já presentes em disco.
 - O GNOME deve gastar mais que os cerca de 700 MB que o contexto do G3 reserva para sistema e interface. Medir com `free -h` e registrar o valor.
 - A documentação do projeto cita Chromium e a demo usa Chrome. O motor é o mesmo, mas o desvio precisa constar no relatório.
 - O RNF-L09 não é atendido. Ele pede instalação por comando único documentado no README, e este checklist é manual.

@@ -1,5 +1,6 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { gravarArquivoAtomico } from '../utils/arquivos'
 
 // Compatibilidade das cópias locais: os repositórios dos jogos não são alterados.
 const ADAPTACOES: Record<string, { funcao: RegExp; codigo: string }> = {
@@ -82,5 +83,5 @@ export async function adaptarArquivoDoJogo(caminho: string, jogoId: string) {
     if ((erro as NodeJS.ErrnoException).code !== 'ENOENT') throw erro
   }
   const adaptado = adaptarHtmlDoJogo(html, jogoId, questoes)
-  if (adaptado !== html) await writeFile(caminho, adaptado, 'utf-8')
+  if (adaptado !== html) await gravarArquivoAtomico(caminho, adaptado)
 }

@@ -1,0 +1,12 @@
+# Atalhos consumidos pelo X11 antes de chegarem ao Chromium ou ao iframe.
+"/usr/bin/true"
+  Control + w
+
+"/usr/bin/true"
+  F11
+
+"/usr/bin/true"
+  Alt + F4
+
+"/usr/bin/true"
+  Alt + Tab

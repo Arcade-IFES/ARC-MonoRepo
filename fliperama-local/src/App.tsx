@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback, useLayoutEffect } from 'react'
 
 import Atracao from './pages/Atracao/Atracao'
 import Identificacao from './pages/Identificacao/Identificacao'
@@ -11,6 +11,8 @@ import { enviarResultado, verificarServidorLocal } from './service/apiLocal'
 import { Manage } from './pages/Manage/Manage'
 import { avisoTimeout, type MotivoSaida } from './pages/Jogo/controleTempoJogo'
 
+
+import { criarControleInatividade, ehAtalhoNavegador, limiteInatividade, renovaInatividade } from './controleInatividade'
 
 function App() {
   const [tela, setTela] = useState('atracao')
@@ -32,13 +34,38 @@ function App() {
     testarServidor()
   }, [])
 
-  function voltarInicio() {
+  const voltarInicio = useCallback(() => {
     setJogoSelecionado(null)
     setDadosPlacar(null)
     setAvaliacao(null)
     setAvisoCatalogo(null)
     setTela('atracao')
-  }
+  }, [])
+
+  const emGerenciamento = window.location.pathname === '/manage'
+
+  useLayoutEffect(() => {
+    if (emGerenciamento) return
+
+    const limite = limiteInatividade(tela)
+    const controle = limite === undefined ? undefined : criarControleInatividade(limite, voltarInicio)
+
+    function aoPressionarTecla(evento: KeyboardEvent) {
+      if (ehAtalhoNavegador(evento)) {
+        evento.preventDefault()
+        evento.stopImmediatePropagation()
+        return
+      }
+      if (renovaInatividade(evento)) controle?.reiniciar()
+    }
+
+    controle?.reiniciar()
+    window.addEventListener('keydown', aoPressionarTecla, true)
+    return () => {
+      window.removeEventListener('keydown', aoPressionarTecla, true)
+      controle?.cancelar()
+    }
+  }, [emGerenciamento, tela, voltarInicio])
 
   function SelecionarJogo(jogo: TipoJogo) {
     setJogoSelecionado(jogo)
@@ -86,7 +113,7 @@ function App() {
     await enviarResultado(resultadoPartida)
     voltarInicio()
   }
-  if (window.location.pathname === '/manage') {
+  if (emGerenciamento) {
       return <Manage />
   }
 
