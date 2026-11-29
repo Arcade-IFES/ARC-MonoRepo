@@ -18,5 +18,5 @@
 
 - Do not lower `VERSAO`. To publish a minor or major, raise it by hand before the push.
 - If `main` is protected, allow `github-actions[bot]` to push.
-- `game.json` has its own `versao` field for the Recreio Arcade manifest; it is NOT updated by the workflow
-  (finding recorded in the review).
+- `game.json` `versao` MUST equal `VERSAO` (Recreio Arcade contract, ARC-3): the workflow writes both, a manual
+  raise must change both, and `index.html#teste` checks it.

@@ -6,9 +6,13 @@
 # você subiu o número à mão para um minor/major, como 1.2.0 ou 2.0.0), essa
 # versão é publicada como está.
 #
+# O "versao" do game.json acompanha a VERSAO (contrato da plataforma): quando o
+# script grava um número novo, grava nos dois; quando você sobe à mão, suba nos dois
+# (o index.html#teste confere).
+#
 # Saídas (no $GITHUB_OUTPUT, quando existir):
 #   versao=X.Y.Z    versão a publicar
-#   alterou=true    o arquivo do jogo foi modificado e precisa de commit
+#   alterou=true    index.html e game.json foram modificados e precisam de commit
 set -euo pipefail
 
 ARQ="${ARQUIVO_JOGO:-index.html}"
@@ -33,6 +37,7 @@ else
   IFS=. read -r M m p <<< "$ultima"
   nova="$M.$m.$((p + 1))"
   sed -i -E "s/^(const VERSAO = \")[0-9]+\.[0-9]+\.[0-9]+(\")/\1${nova}\2/" "$ARQ"
+  sed -i -E "s/^(  \"versao\": \")[0-9]+\.[0-9]+\.[0-9]+(\")/\1${nova}\2/" "$(dirname "$ARQ")/game.json"
   alterou=true
   echo "Última tag: $ultima -> nova versão: $nova"
 fi
