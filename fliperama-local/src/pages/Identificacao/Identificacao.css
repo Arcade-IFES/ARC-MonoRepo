@@ -138,3 +138,11 @@
   opacity: 0.6;
   cursor: wait;
 }
+
+.identificacao-teclas {
+  margin-top: 24px;
+
+  color: #00f5ff;
+  font-size: 14px;
+  letter-spacing: 2px;
+}

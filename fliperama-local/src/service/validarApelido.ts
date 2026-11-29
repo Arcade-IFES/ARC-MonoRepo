@@ -1,5 +1,23 @@
 export const MENSAGEM_APELIDO_BLOQUEADO = 'Esse apelido não é permitido. Escolha outro.'
 export const MENSAGEM_APELIDO_INVALIDO = 'Use até 9 letras ou números no apelido, sem espaços.'
+export const AVISO_LISTA_PADRAO = 'Lista de apelidos bloqueados ausente ou inválida; usando a lista padrão.'
+export const AVISO_LISTA_VAZIA = 'Lista de apelidos bloqueados vazia; o filtro ficou desativado.'
+
+export const PALAVRAS_BLOQUEADAS_PADRAO: readonly string[] = [
+  'MERDA',
+  'CARALHO',
+  'BUCETA',
+  'PIROCA',
+  'BOSTA',
+  'IDIOTA',
+  'IMBECIL',
+  'ESTUPIDO',
+  'RETARDADO',
+  'PUTA',
+  'PORRA',
+  'FODA',
+  'FDP',
+]
 
 function normalizarTexto(texto: string): string {
   return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
@@ -30,6 +48,24 @@ export function extrairPalavrasBloqueadas(configuracao: unknown): string[] {
   return valor.filter(
     (item): item is string => typeof item === 'string' && item.trim().length > 0
   )
+}
+
+export function interpretarConfiguracaoApelidos(configuracao: unknown): {
+  palavrasBloqueadas: string[]
+  aviso: string | null
+} {
+  const valor = (configuracao as { palavrasBloqueadas?: unknown } | null)?.palavrasBloqueadas
+
+  if (!Array.isArray(valor)) {
+    return { palavrasBloqueadas: [...PALAVRAS_BLOQUEADAS_PADRAO], aviso: AVISO_LISTA_PADRAO }
+  }
+
+  const palavrasBloqueadas = extrairPalavrasBloqueadas({ palavrasBloqueadas: valor })
+  if (palavrasBloqueadas.length === 0) {
+    return { palavrasBloqueadas: [], aviso: AVISO_LISTA_VAZIA }
+  }
+
+  return { palavrasBloqueadas, aviso: null }
 }
 
 export type ResultadoValidacaoApelido =

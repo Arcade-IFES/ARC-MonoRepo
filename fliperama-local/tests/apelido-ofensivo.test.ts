@@ -6,9 +6,13 @@ import path from 'node:path'
 import Fastify from 'fastify'
 import {
   apelidoBloqueado,
+  AVISO_LISTA_PADRAO,
+  AVISO_LISTA_VAZIA,
   extrairPalavrasBloqueadas,
+  interpretarConfiguracaoApelidos,
   MENSAGEM_APELIDO_BLOQUEADO,
   MENSAGEM_APELIDO_INVALIDO,
+  PALAVRAS_BLOQUEADAS_PADRAO,
   validarApelido,
 } from '../src/service/validarApelido'
 import { carregarPalavrasBloqueadas } from '../server/services/badWordsFilter'
@@ -50,6 +54,54 @@ test('extrairPalavrasBloqueadas aceita somente textos não vazios da configuraç
   assert.deepEqual(extrairPalavrasBloqueadas({ palavrasBloqueadas: ['MERDA', '', 42, null] }), ['MERDA'])
   assert.deepEqual(extrairPalavrasBloqueadas({}), [])
   assert.deepEqual(extrairPalavrasBloqueadas(null), [])
+})
+
+test('interpretarConfiguracaoApelidos usa lista padrão quando a configuração está inválida', () => {
+  assert.deepEqual(interpretarConfiguracaoApelidos({ palavrasErradas: ['MERDA'] }), {
+    palavrasBloqueadas: [...PALAVRAS_BLOQUEADAS_PADRAO],
+    aviso: AVISO_LISTA_PADRAO,
+  })
+  assert.deepEqual(interpretarConfiguracaoApelidos(null), {
+    palavrasBloqueadas: [...PALAVRAS_BLOQUEADAS_PADRAO],
+    aviso: AVISO_LISTA_PADRAO,
+  })
+})
+
+test('interpretarConfiguracaoApelidos avisa quando a lista configurada está vazia', () => {
+  assert.deepEqual(interpretarConfiguracaoApelidos({ palavrasBloqueadas: [] }), {
+    palavrasBloqueadas: [],
+    aviso: AVISO_LISTA_VAZIA,
+  })
+  assert.deepEqual(interpretarConfiguracaoApelidos({ palavrasBloqueadas: ['PUTA'] }), {
+    palavrasBloqueadas: ['PUTA'],
+    aviso: null,
+  })
+})
+
+test('carregarPalavrasBloqueadas não lança se o arquivo estiver ausente ou inválido', async () => {
+  const avisos: string[] = []
+  const avisoOriginal = console.warn
+  console.warn = (mensagem: string) => avisos.push(mensagem)
+
+  const pastaTeste = await mkdtemp(path.join(tmpdir(), 'fliperama-config-invalida-'))
+  try {
+    const caminhoInexistente = path.join(pastaTeste, 'nao-existe.json')
+    assert.deepEqual(carregarPalavrasBloqueadas(caminhoInexistente), [
+      ...PALAVRAS_BLOQUEADAS_PADRAO,
+    ])
+
+    const caminhoInvalido = path.join(pastaTeste, 'config.json')
+    await writeFile(caminhoInvalido, '{ quebrado', 'utf-8')
+    assert.deepEqual(carregarPalavrasBloqueadas(caminhoInvalido), [
+      ...PALAVRAS_BLOQUEADAS_PADRAO,
+    ])
+
+    assert.equal(avisos.length, 2)
+    assert.ok(avisos.every((aviso) => aviso.includes(AVISO_LISTA_PADRAO)))
+  } finally {
+    console.warn = avisoOriginal
+    await rm(pastaTeste, { recursive: true, force: true })
+  }
 })
 
 test('carregarPalavrasBloqueadas lê a lista do arquivo de configuração', async () => {
