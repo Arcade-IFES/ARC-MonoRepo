@@ -1,5 +1,7 @@
 # Features fim a fim: Fliperama Local (G3)
 
+> **Documento de planejamento.** Descreve o que foi previsto, e não o estado atual. Alguns nomes de telas, rotas, pastas e arquivos (como `/var/lib/recreio-arcade/`, `/api/sync/status` e `teclas.json`) não existem no código. Para o que existe, veja a [arquitetura](arquitetura.md), seções 2 e 7, e o [backlog](backlog.md).
+
 Decomposição do produto em funcionalidades verticais para o quiosque do Recreio Arcade. Cada item integra interface, regras locais, persistência em disco e comunicação externa.
 
 ## 1. Visão geral e critérios de decomposição

@@ -2,6 +2,8 @@
 
 > Requisitos funcionais e não funcionais, restrições da máquina e regras de integração do G3.
 > Consolidado a partir da especificação do trabalho Recreio Arcade publicada pelo professor. Em caso de divergência, vale a especificação oficial da disciplina.
+>
+> Este documento registra o que foi **pedido**, inclusive as sugestões de pastas e ferramentas. O que existe no código está na [arquitetura](arquitetura.md), seções 2 e 7, e no [backlog](backlog.md).
 
 ## 1. O que é o G3
 
