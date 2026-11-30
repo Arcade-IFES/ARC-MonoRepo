@@ -1,3 +1,4 @@
+import { normalizarCaminho } from './caminhoJogo'
 import { extrairPalavrasBloqueadas } from './validarApelido'
 import type { Jogo } from '../types/Jogo'
 import type { RankingJogo } from '../types/Ranking'
@@ -19,13 +20,6 @@ export function obterUrlApi(): string {
   return url ? url.replace(/\/$/, '') : 'http://localhost:3000'
 }
 
-function normalizarCaminho(caminho: string): string {
-  if (caminho.startsWith('http://localhost:3000/arquivos-jogos/')) {
-    return caminho.replace('http://localhost:3000/arquivos-jogos/', '/jogos/')
-  }
-  return caminho
-}
-
 export async function verificarServidorLocal() {
   const resposta = await fetch(`${obterUrlApi()}/health`)
 
@@ -41,7 +35,10 @@ export async function buscarJogos(): Promise<Jogo[]> {
     const resposta = await fetch(`${obterUrlApi()}/jogos`)
     if (resposta.ok) {
       const jogos: Jogo[] = await resposta.json()
-      return jogos.map((j) => ({ ...j, caminho: normalizarCaminho(j.caminho) }))
+      return jogos.map((j) => ({
+        ...j,
+        caminho: normalizarCaminho(j.caminho, import.meta.env.DEV),
+      }))
     }
   } catch {
     // API dormindo ou offline: busca catálogo estático na CDN

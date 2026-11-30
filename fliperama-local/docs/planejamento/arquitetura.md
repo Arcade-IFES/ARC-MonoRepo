@@ -208,15 +208,15 @@ sequenceDiagram
             else 200 OK (Arquivo ZIP + Header X-Sha256)
                 Worker->>Worker: Calcular SHA-256 do arquivo baixado
                 alt SHA-256 válido
-                    Worker->>Disk: Extrair ZIP em data/jogos/<id>/
+                    Worker->>Disk: Extrair ZIP em pasta temporária e trocar data/jogos/<id>/
                 else Hash divergente
-                    Note over Worker,Disk: Não extrai o pacote, lança erro e interrompe a sincronização. O catálogo anterior é mantido.
+                    Note over Worker,Disk: Não extrai o pacote. Mantém a versão em disco, se houver, e segue para o próximo jogo.
                 end
             end
         end
     end
 
-    Note over Worker,Disk: Só continua se nenhum pacote falhou
+    Note over Worker,Disk: A falha de um pacote não interrompe os outros jogos nem os de fallback
     Worker->>Disk: Limpar diretórios de jogos descontinuados
     Worker->>Disk: Gravar catalogo.json atualizado (escrita atômica .tmp -> rename)
     Note over Worker,UI: Sem notificação. A interface lê GET /jogos ao abrir o catálogo.

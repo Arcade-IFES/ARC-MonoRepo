@@ -42,7 +42,7 @@ Situação em 29/11/2026. O responsável é quem implementou, segundo os commits
 | EPIC-02 | EPIC | Experiência do Jogador e Seleção de Jogos | Alta | — | Parcial |
 | EPIC-03 | EPIC | Execução Segura e Captura de Placar | Alta | — | Parcial |
 | EPIC-04 | EPIC | Avaliação, Fila de Resultados e Métricas | Média | — | Parcial |
-| US-01 | US | Sincronizar catálogo de jogos com a API central (download, validação sha256 e extração) | Alta | João Victor / César | Concluído, com ressalva: um pacote com problema interrompe a sincronização (seção 10). Extrai em `data/jogos/<id>/`, sem pasta por versão |
+| US-01 | US | Sincronizar catálogo de jogos com a API central (download, validação sha256 e extração) | Alta | João Victor / César | Concluído. Extrai em `data/jogos/<id>/`, sem pasta por versão |
 | US-02 | US | Operar offline com jogos armazenados no cache local | Alta | João Victor / César | Parcial: joga offline; falta o aviso de modo offline |
 | US-03 | US | Reenviar placares pendentes da fila local com idempotência por id_partida | Alta | João Victor / César | Parcial: o reenvio da fila à API não duplica; um novo envio da tela pode duplicar (seção 10) |
 | US-04 | US | Persistir dados em disco com escrita atômica e formato append-only | Alta | César | Implementado; corte de energia não testado na estação |
@@ -450,7 +450,7 @@ Sincronizar jogos com a API de Gestão (G1), executar pacotes locais em cache, c
 
 | EPC | US | Task | Responsável planejado | Status |
 | --- | --- | --- | --- | --- |
-| EPIC-01 | US-01 | Consumir `GET /api/jogos`, download condicional e checagem sha256 | João Victor | Concluído, com ressalva: um pacote com problema interrompe a sincronização (seção 10). Extrai em `data/jogos/<id>/`, sem pasta por versão |
+| EPIC-01 | US-01 | Consumir `GET /api/jogos`, download condicional e checagem sha256 | João Victor | Concluído. Extrai em `data/jogos/<id>/`, sem pasta por versão |
 | EPIC-01 | US-02 | Rodar jogos do cache em disco mesmo sem conexão ativa | César | Parcial: joga offline; falta o aviso de modo offline |
 | EPIC-01 | US-03 | Criar fila de reenvio em disco com espera crescente e idempotência por `id_partida` | João Victor | Parcial: o reenvio da fila à API não duplica; um novo envio da tela pode duplicar (seção 10) |
 | EPIC-01 | US-04 | Criar módulo de persistência com escrita atômica e append-only em `partidas.jsonl` | César | Implementado; corte de energia não testado na estação |
@@ -586,14 +586,12 @@ Construir tela de diagnóstico, exportar dados da sessão, implementar os três 
 | Reprocessar placares rejeitados com 404 ([ex-#24](https://github.com/Arcade-IFES/Fliperama-/issues/24), US-03) | Os arquivos ficam em `data/rejeitadas/`, e nada os devolve à fila | Linha de corte da E4: domingo às 18h |
 | `T011` da antiga spec 003 | Os limites de matrícula e apelido estão no [README](https://github.com/Arcade-IFES/ARC-MonoRepo/blob/main/fliperama-local/README.md). Não há registro de que o roteiro do [quickstart da spec 003](https://github.com/nribjoaovictor/Fliperama-/blob/844702b/specs/003-registro-anonimo/quickstart.md), no repositório anterior, tenha sido conferido | O README entrou na FLIP-7. O roteiro exige conferência manual |
 | Um novo envio da tela pode duplicar a partida (RF-L08, US-03) | Se a resposta de `POST /resultados` se perder depois da gravação, tentar de novo na tela cria outra partida, com outro `id_partida`. A API não reconhece a duplicata. O reenvio da fila à API mantém o mesmo `id_partida` e não tem esse problema | Já existia antes da FLIP-6 e ficou fora do PR #19 |
-| Um pacote com problema interrompe a sincronização (RF-L01, US-01) | Se o hash divergir ou o download de um pacote da API falhar, o servidor não extrai esse pacote, interrompe a sincronização e não grava o novo catálogo. O catálogo anterior continua em uso | Identificado na revisão da FLIP-7, que não altera código |
 | Identificação sem tempo limite de inatividade (RF-L09) | A tela espera até o jogador salvar ou sair | A FLIP-3 deixou essa tela fora do escopo |
 | Os 20 s no resultado descartam o placar | O fliperama volta à atração sem salvar como `ANON` | A FLIP-3 pedia o retorno com limpeza dos dados da sessão e não previa salvar o placar |
 | Bloqueio de atalhos (RF-L12) | A página só cobre `Ctrl+W` e `F11`, quando recebe a tecla. O bloqueio efetivo depende do xbindkeys em X11. Outras variantes não são capturadas | A FLIP-3 dividiu a proteção entre a página e a sessão gráfica. Falta testar na estação |
 | Exportar relatório em JSON e CSV (RF-L25, US-25) | Não implementado | A exportação ficou fora do escopo da FLIP-3 e não teve issue própria na E4 |
 | Workspace do Multica `fliperama-local` (prefixo FLIP), em vez do workspace único `ARC` da turma | O G3 usou um workspace separado | a Aula 14 pede um workspace único da turma com prefixo `ARC`. O G3 criou o `fliperama-local` (prefixo `FLIP`) porque, até 28/11, os outros grupos não tinham respondido sobre o workspace da turma, e o nome `ARC` já estava em uso no Multica. Por isso as issues do G3 aparecem como `FLIP-n`. |
 | URLs da API do G1 | O README, o `.env.example` e a [referência da API](../referencia/api-gestao-g1.md) agora usam `recreio-arcade-api.onrender.com`. O endereço antigo, `plataforma-gestao-api.onrender.com`, é outra instalação e ainda respondia em 29/11/2026 | A documentação foi alinhada na FLIP-7. Falta o G1 confirmar qual é a instalação oficial |
-| Os jogos não abrem com `npm run start:local` ou `npm run start:integrado` num clone limpo | `npm run start:local` não abre os jogos, porque `public/jogos/` saiu na migração para o monorepo (PR #3). Use o modo quiosque para jogar e testar. O Vite procura os jogos nessa pasta, e o servidor grava em `data/jogos/` | Encontrado na FLIP-7, que não altera código. O README explica como jogar |
 | Mapa de teclas, diagnóstico e mudo global (RF-L13, RF-L21 e RF-L23) | Não implementados | Não tiveram issue própria na E4 |
 | Capa, controles e filtro no catálogo, aviso de modo offline e comentário no voto (RF-L02, RF-L03 e RF-L07) | Não implementados | O comentário ficou fora do escopo da FLIP-5. Os demais não tiveram issue própria na E4 |
 | Restante do log de sessão (RNF-L08) | Não registra início e fim de partida, sincronização e falhas de envio | A FLIP-2 deixou início, fim e falhas de sincronização fora do escopo. Os demais não tiveram issue própria na E4 |

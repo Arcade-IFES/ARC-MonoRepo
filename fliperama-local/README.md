@@ -42,7 +42,7 @@ Abra <http://localhost:3000>. Na primeira vez, o servidor baixa os jogos em segu
 
 Na máquina do pátio, quem inicia tudo é o `scripts/kiosk.sh`, que também abre o Chromium em `--kiosk`. Ele exige uma sessão Xorg e o `xbindkeys`. Veja a [preparação da máquina](docs/ambiente-demo.md).
 
-> **Limitação do modo de desenvolvimento:** num clone limpo, `npm run start:local` sobe o servidor e a interface, mas os jogos não abrem em <http://localhost:5173>. O frontend pede os arquivos em `/jogos/`, que o Vite serve de `public/jogos/`, e o servidor grava os pacotes em `data/jogos/`. O jogador volta ao catálogo com um aviso. Use esse modo para trabalhar na interface e o modo acima para jogar.
+> **Modo de desenvolvimento:** com `npm run start:local` ou `npm run start:integrado`, abra <http://localhost:5173>. A interface vem do Vite, e os jogos são carregados do Fastify, na porta 3000. Use `localhost`, e não `127.0.0.1`, porque o CORS só libera esse endereço por padrão.
 
 ## Comandos principais
 
@@ -50,7 +50,7 @@ Na máquina do pátio, quem inicia tudo é o `scripts/kiosk.sh`, que também abr
 # Instalar dependências
 npm ci
 
-# Desenvolver a interface (Fastify :3000 + Vite :5173); os jogos não abrem, veja a limitação acima
+# Desenvolver a interface (Fastify :3000 + Vite :5173)
 npm run start:local
 
 # Subir ambiente integrado (Postgres Docker + API G1 :4000 + Fliperama :3000 e :5173)
@@ -113,7 +113,9 @@ Na inicialização do servidor, a cada `SYNC_INTERVAL_MS` ou ao receber `POST /s
 
 Para cada jogo aprovado que a API retorna, o servidor compara o `sha256` com o registrado em `data/catalogo.json`. Se o pacote já estiver em `data/jogos/<id>/` com o mesmo hash, o fliperama reutiliza os arquivos locais sem baixar o zip de novo. Quando o pacote é novo ou mudou de hash, o servidor baixa o `.zip` em `pacote_url`, confere o SHA-256, extrai os arquivos em `data/jogos/<id>/` e embute o `questoes.json` dentro do `index.html`, já que o iframe com `sandbox="allow-scripts"` tem origem opaca e bloqueia `fetch('questoes.json')` por CORS.
 
-Depois de processar a lista da API, o sincronizador inclui os cinco jogos de fallback definidos em `server/services/sincronizacaoService.ts` (`orbita-do-saber`, `logica-em-dungeon`, `corrida-contra-o-sino`, `estrelas-da-ciencia` e `encaixe-cientifico`), baixados do GitHub na primeira sincronização, e salva `data/catalogo.json` por escrita atômica. Se a API e a internet estiverem fora do ar, o servidor mantém o catálogo já salvo em disco. Se o hash de um pacote da API divergir ou o download dele falhar, a sincronização é interrompida e o catálogo anterior continua em uso.
+O pacote é extraído e adaptado numa pasta temporária antes de substituir a versão em uso. Se um pacote falhar (download, hash, zip inválido ou sem `index.html`), o fliperama mantém a versão que já estava em disco, se houver, e continua com os outros jogos e os de fallback.
+
+Depois de processar a lista da API, o sincronizador inclui os cinco jogos de fallback definidos em `server/services/sincronizacaoService.ts` (`orbita-do-saber`, `logica-em-dungeon`, `corrida-contra-o-sino`, `estrelas-da-ciencia` e `encaixe-cientifico`), baixados do GitHub na primeira sincronização, e salva `data/catalogo.json` por escrita atômica. Se a API e a internet estiverem fora do ar, o servidor mantém o catálogo já salvo em disco.
 
 ## Como é uma partida
 
