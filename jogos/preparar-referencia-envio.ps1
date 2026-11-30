@@ -273,7 +273,10 @@ try {
                 }
                 $newVersion = "$($parts[0]).$($parts[1]).$patch$suffix"
                 $manifest.versao = $newVersion
-                $manifestText = Get-Content -LiteralPath $manifestPath -Raw
+                $manifestText = [System.IO.File]::ReadAllText(
+                    $manifestPath,
+                    [System.Text.UTF8Encoding]::new($false)
+                )
                 $manifestText = [Regex]::Replace(
                     $manifestText,
                     '(?<="versao"\s*:\s*")[^"]+(?=")',
