@@ -1,19 +1,19 @@
 {
     "id":  "orbita-do-saber",
-    "nome":  "Ã“rbita do Saber",
+    "nome":  "Órbita do Saber",
     "versao":  "1.1.8",
     "autores":  [
                     "Murilo Dias",
                     "Caio Chiabai",
                     "Arthur Valentim"
                 ],
-    "descricao":  "Quiz educativo sobre mulheres revolucionÃ¡rias, cientistas, artistas, escritoras e lideranÃ§as que protagonizaram mudanÃ§as histÃ³ricas.",
-    "controles":  "Setas â† â†’ ou A e D movem a nave, espaÃ§o atira, B solta a bomba, P ou Esc pausa, M liga ou desliga o som",
+    "descricao":  "Quiz educativo sobre mulheres revolucionárias, cientistas, artistas, escritoras e lideranças que protagonizaram mudanças históricas.",
+    "controles":  "Setas ← → ou A e D movem a nave, espaço atira, B solta a bomba, P ou Esc pausa, M liga ou desliga o som",
     "entrada":  "index.html",
     "capa":  "capa.png",
     "classico_referencia":  "Space Invaders",
     "mecanica":  "tiro",
     "tema":  "Mulheres que transformaram o mundo",
-    "nivel":  "ensino mÃ©dio tÃ©cnico",
+    "nivel":  "ensino médio técnico",
     "questoes":  "questoes.json"
 }
