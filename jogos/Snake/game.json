@@ -7,13 +7,13 @@
                     "Caio Chiabai",
                     "Arthur Valentim"
                 ],
-    "descricao":  "Um jogo de cobrinha no estilo dos fliperamas antigos, com perguntas sobre bancos de dados, do inicial ao avanÃ§ado.",
+    "descricao":  "Um jogo de cobrinha no estilo dos fliperamas antigos, com perguntas sobre bancos de dados, do inicial ao avançado.",
     "controles":  "Setas ou W, A, S, D para mover, P ou Esc para pausar, 1, 2, 3 ou 4 para responder, M para ligar ou desligar o som",
     "entrada":  "index.html",
     "capa":  "capa.png",
     "classico_referencia":  "Snake",
     "mecanica":  "labirinto",
     "tema":  "Bancos de Dados",
-    "nivel":  "ensino mÃ©dio tÃ©cnico",
+    "nivel":  "ensino médio técnico",
     "questoes":  "questoes.json"
 }
