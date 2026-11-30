@@ -7,4 +7,5 @@ O Fliperama Local permite jogar, avaliar jogos e registrar partidas em um quiosq
 - [Arquitetura e entregas](planejamento/arquitetura.md): componentes, fluxos, roadmap e o que cada entrega precisa demonstrar.
 - [API de Gestão (G1)](referencia/api-gestao-g1.md): endpoints consumidos pelo fliperama.
 - [Ambiente de demonstração](ambiente-demo.md): como preparar a máquina do pátio.
+- [Relatório de campo](campo.md): situação do teste no pátio e os três ajustes da Entrega 4.
 - [Guia Spec-Kit + Caveman do Grupo](referencia/spec-kit-caveman.md): registro histórico dos exercícios da Aula 12.

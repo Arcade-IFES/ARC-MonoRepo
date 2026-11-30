@@ -27,7 +27,7 @@ A estação do fliperama roda em um computador instalado no pátio do IFES. Os a
 |              ▼                                               ▼                  |
 |  +------------------------+                 +--------------------------------+  |
 |  | Runner Iframe Sandbox  | ◄-- Assets ---- | Sistema de Arquivos Local      |  |
-|  | (allow-scripts isolado)|                 | (/var/lib/recreio-arcade/)     |  |
+|  | (allow-scripts isolado)|                 | (data/)                        |  |
 |  +------------------------+                 +--------------------------------+  |
 +---------------------------------------------------------------------------------+
 ```
@@ -37,8 +37,8 @@ A estação do fliperama roda em um computador instalado no pátio do IFES. Os a
 - Operação offline por padrão (RF-L02): o quiosque inicializa, navega pelo catálogo, executa partidas e armazena resultados mesmo sem internet. A rede é usada apenas para sincronizar pacotes e descarregar placares pendentes.
 - Isolamento dos jogos (RF-L05, RNF-L06): cada jogo roda dentro de `<iframe sandbox="allow-scripts">` sem `allow-same-origin`. O código do jogo não acessa cookies, armazenamento local nem o sistema de arquivos do quiosque.
 - Tolerância a falhas elétricas (RF-L15, RNF-L04): o computador pode ser desligado puxando o cabo da tomada. Arquivos de estado usam gravação em arquivo temporário com renomeação atômica (`fs.rename`), e o registro de partidas usa formato append-only (`.jsonl`).
-- Idempotência no envio de placares (RF-L08): cada partida recebe um UUID (`id_partida`) ao terminar. Repetições de envio causadas por oscilações de rede não duplicam pontuações na API central.
-- Uso exclusivo por teclado em tela 4:3 (RF-L11, RF-L12, RF-L14): toda a navegação funciona com setas e Enter, sem mouse. A interface roda em 1024×768 com contraste suficiente para leitura a dois metros sob a luz do pátio.
+- Idempotência no envio de placares (RF-L08): cada partida recebe um UUID (`id_partida`) ao terminar. Repetições de envio da fila para a API usam o mesmo UUID e não duplicam pontuações. A exceção está antes da fila: se a resposta de `POST /resultados` se perder, um novo envio da tela gera outro `id_partida` e pode duplicar a partida ([backlog](backlog.md), seção 10).
+- Uso exclusivo por teclado em tela 4:3 (RF-L11, RF-L12, RF-L14): toda a navegação funciona com setas e Enter, sem mouse. O layout foi feito para 1024×768. A leitura a dois metros sob a luz do pátio ainda precisa ser validada na estação.
 
 ### Restrições da máquina e orçamento de recursos
 
@@ -66,22 +66,22 @@ graph TD
     end
 
     subgraph Backend["Servidor Local (Fastify + TypeScript)"]
-        API_Routes["Rotas Locais (/health, /jogos, /placares)"]
+        API_Routes["Rotas Locais (/health, /jogos, /resultados, /logs)"]
         Static_Server["Servidor Estático (/arquivos-jogos/)"]
         Sync_Worker["Worker de Sincronização"]
         Queue_Worker["Worker de Fila & Reenvio Offline"]
     end
 
-    subgraph Storage["Sistema de Arquivos (/var/lib/recreio-arcade/)"]
-        FS_Games["jogos/<id>/<versao>/"]
-        FS_State["catalogo.json, ranking.json, teclas.json"]
+    subgraph Storage["Sistema de Arquivos (data/)"]
+        FS_Games["jogos/<id>/"]
+        FS_State["catalogo.json, ranking-oficial.json"]
         FS_Queue["fila/<id>.json & enviadas/<id>.json"]
         FS_Logs["partidas.jsonl & logs/sessao-*.jsonl"]
     end
 
     subgraph Runner["Runner e SDK do Jogo (G3 ↔ G4)"]
         Iframe_Box["iframe sandbox='allow-scripts'"]
-        Msg_Bridge["Bridge postMessage (INIT, MUDO, PLACAR)"]
+        Msg_Bridge["Bridge postMessage (INIT, PLACAR)"]
         Game_Timer["Timeout de Carga e Partida (15s / 5min)"]
     end
 
@@ -108,10 +108,10 @@ graph TD
 Aplicação em React com TypeScript empacotada com Vite para rodar em tela cheia no quiosque:
 
 - Máquina de estados: a interface transita diretamente entre estados em memória sem usar rotas de URL convencionais:
-  $$\text{ATRAÇÃO} \longrightarrow \text{PAINEL} \longrightarrow \text{EM\_JOGO} \longrightarrow \text{RESULTADO (VOTAÇÃO)} \longrightarrow \text{IDENTIFICAÇÃO} \longrightarrow \text{PAINEL}$$
+  $$\text{ATRAÇÃO} \longrightarrow \text{PAINEL} \longrightarrow \text{EM\_JOGO} \longrightarrow \text{RESULTADO (VOTAÇÃO)} \longrightarrow \text{IDENTIFICAÇÃO} \longrightarrow \text{ATRAÇÃO}$$
 - Navegação por teclado (RF-L11): gerencia o foco com as setas do teclado, confirma com Enter e volta com Escape, mantendo um elemento visualmente ativo o tempo todo.
-- Resolução e contraste (RF-L14): layout ajustado para 1024×768 (proporção 4:3) com contraste alto e fontes legíveis a dois metros.
-- Retorno por inatividade (RF-L09): volta para a tela de atração e limpa dados transitórios após 60 segundos sem entrada no catálogo ou 20 segundos na tela final.
+- Resolução e contraste (RF-L14): layout ajustado para 1024×768 (proporção 4:3) com contraste alto. A leitura a dois metros ainda precisa ser validada na estação.
+- Retorno por inatividade (RF-L09): volta para a tela de atração e limpa dados transitórios após 60 segundos sem entrada no catálogo ou 20 segundos na tela de resultado. No resultado, o placar ainda não enviado é descartado. A identificação não tem tempo limite.
 - Identificação do jogador (RF-L04, RF-L26): coleta matrícula institucional de 12 dígitos e apelido de até 9 caracteres (`A-Z`, `0-9`). O sistema preenche `ANON` se o apelido ficar vazio e barra termos da lista de bloqueio. A identificação ocorre ao término da partida para não gerar atrito na entrada do jogo.
 
 ### 2.2. Servidor local (Fastify + TypeScript)
@@ -119,44 +119,40 @@ Aplicação em React com TypeScript empacotada com Vite para rodar em tela cheia
 Processo em Node.js rodando localmente na porta 3000 para atender o frontend e isolar a integração externa:
 
 - Servidor HTTP: consome cerca de 100 MB de RAM e expõe as rotas consumidas pelo navegador local.
-- Arquivos estáticos: usa `@fastify/static` para servir os jogos descompactados a partir de `/var/lib/recreio-arcade/jogos/` na rota `/arquivos-jogos/:jogoId/:versao/*`.
+- Arquivos estáticos: usa `@fastify/static` para servir os jogos descompactados a partir de `data/jogos/` na rota `/arquivos-jogos/`. Com `MODO_KIOSK=1`, também serve `dist/` na raiz e os jogos em `/jogos/`, que é o caminho usado pelo frontend.
 - Rotas da API local:
-  - `GET /health`: retorna status do quiosque e tempo de atividade.
+  - `GET /health`: retorna o status, o modo de operação e o nome do sistema.
   - `GET /jogos`: entrega a lista de jogos disponíveis a partir de `catalogo.json`.
   - `POST /sincronizar`: dispara a atualização do catálogo com a API de gestão.
-  - `POST /resultados`: recebe os dados da partida concluída, grava no histórico e enfileira para envio.
+  - `POST /resultados`: recebe os dados da partida concluída, enfileira para envio e grava no histórico.
+  - `POST /logs`: acrescenta abandono ou tempo esgotado ao log de sessão.
+  - `GET /ranking/:jogoId`: combina o ranking oficial em cache com o histórico local.
+  - `GET /configuracao/apelidos-bloqueados`: entrega a lista de termos de `config.json`.
 - Proteção de credenciais (RF-L20, RNF-L06): o token da estação (`est_...`) fica guardado nas configurações do servidor. O navegador e os jogos em iframe não têm acesso à chave.
 - Rotina de reenvio (RF-L08): tarefa periódica em segundo plano que lê os placares pendentes no disco e tenta o envio com espera progressiva.
 
 ### 2.3. Sistema de arquivos e persistência local
 
-Toda a persistência do fliperama fica no disco local em `/var/lib/recreio-arcade/`:
+A persistência em tempo de execução fica em `data/`, dentro de `fliperama-local/`. O `.env` guarda a URL da API, o token e os intervalos, e o `config.json` guarda os apelidos bloqueados. Os dois ficam na raiz de `fliperama-local/`.
 
 ```text
-/var/lib/recreio-arcade/
-├── config.json                     # Configuração da estação (URL da API, token, intervalos)
-├── catalogo.json                   # Relação de jogos instalados, versões e hashes SHA-256
-├── ranking-oficial.json            # Cache do ranking oficial recebido na última sincronização
+data/
+├── catalogo.json                   # Jogos disponíveis, versões e hashes SHA-256
+├── ranking-oficial.json            # Cache do ranking oficial
 ├── partidas.jsonl                  # Histórico local de partidas (append-only)
-├── teclas.json                     # Mapeamento e remapeamento persistente de teclas
-├── fila/                           # Placares aguardando envio para a API central
-│   ├── 44caf359-partida-1.json
-│   └── 8f1bf547-partida-2.json
-├── enviadas/                       # Placares confirmados pela API central
-│   └── 1b9d6bcd-partida-0.json
-├── jogos/                          # Pacotes de jogos descompactados
-│   └── quiz-invaders/
-│       └── 1.0.0/
-│           ├── index.html          # Ponto de entrada do jogo
-│           ├── game.json           # Metadados do jogo
-│           └── assets/
-└── logs/                           # Logs operacionais estruturados
-    └── sessao-2026-09-27.jsonl
+├── fila/                           # Placares aguardando envio
+├── enviadas/                       # Placares confirmados pela API
+├── rejeitadas/                     # Respostas definitivas (400, 404 e 409), com o motivo
+├── jogos/                          # Pacotes descompactados
+│   ├── <id>/                       #   jogos da API
+│   └── <repositorio>-main/         #   jogos de fallback do GitHub
+└── logs/
+    └── sessao-AAAA-MM-DD.jsonl     # Abandonos e tempos esgotados
 ```
 
 #### Integridade e tolerância a desligamento
 
-1. Escrita atômica: arquivos de configuração e estado (`catalogo.json`, `ranking-oficial.json`, `teclas.json` e os itens de `fila/`) são gravados primeiro com nome temporário (`.tmp.<random>`) e renomeados com `fs.rename`. Isso evita arquivos corrompidos se a energia cair durante a escrita.
+1. Escrita atômica: arquivos de configuração e estado (`catalogo.json`, `ranking-oficial.json` e os itens de `fila/`) são gravados primeiro com nome temporário (`.tmp`) e renomeados com `fs.rename`. Isso evita arquivos corrompidos se a energia cair durante a escrita.
 2. Histórico append-only: novas partidas entram ao final de `partidas.jsonl`. Uma queda de energia pode no máximo corromper a última linha, preservando o restante do histórico intacto.
 3. Fila com dois diretórios: cada partida pendente é salva em `fila/<id_partida>.json`. Quando a API de gestão confirma o recebimento (`201` ou `200`), o servidor move o arquivo para `enviadas/<id_partida>.json`.
 
@@ -168,17 +164,16 @@ Módulo responsável por carregar os jogos desenvolvidos por outros grupos:
 
   ```html
   <iframe
-    src="http://localhost:3000/arquivos-jogos/quiz-invaders/1.0.0/index.html"
+    src="/jogos/quiz-invaders/index.html"
     sandbox="allow-scripts"
-    tabindex="-1"
-    aria-label="Janela de Execução do Jogo"
+    title="Quiz Invaders"
   />
   ```
 
   Sem o parâmetro `allow-same-origin`, o navegador atribui uma origem nula ao iframe, impedindo que o código do jogo acesse o armazenamento local, cookies ou outras rotas do quiosque.
 - Mensagens por `postMessage` (RF-L06, RF-L16, RF-L23):
   - `ARCADE_INIT` (fliperama para o jogo): após o evento de carregamento do iframe ativo, envia uma única mensagem `{ type: "ARCADE_INIT", mudo: false, recordes: [] }`, sem matrícula ou apelido.
-  - `ARCADE_MUDO` (fliperama para o jogo): notifica quando o jogador aperta a tecla de silenciar.
+  - `ARCADE_MUDO` (fliperama para o jogo): previsto no contrato, ainda não enviado pelo fliperama (RF-L23 não implementado).
   - `PLACAR` (jogo para o fliperama): enviado ao final da partida com pontos, duração, acertos, erros e tema.
 - Validação de mensagens no sandbox: o iframe usa somente `sandbox="allow-scripts"`, sem `allow-same-origin`, pop-ups ou navegação superior. Como a origem resultante é opaca e serializada como `"null"`, esse valor não é usado como autenticação. A plataforma exige `event.source === iframe.contentWindow`, `event.data.jogo` igual ao jogo ativo e valida o tipo e a pontuação (`PLACAR.payload.pontos` ou `GAME_OVER.payload.score`, finita e não negativa).
 - Limites de tempo (RF-L22): se o jogo demorar mais de 15 segundos para abrir ou a partida passar de 5 minutos, a plataforma encerra a execução, registra o motivo em log e retorna ao painel.
@@ -195,7 +190,7 @@ sequenceDiagram
     autonumber
     participant Worker as Fastify Sync Worker
     participant API_G1 as Plataforma de Gestão (G1)
-    participant Disk as Disco (/var/lib/recreio-arcade/)
+    participant Disk as Disco (data/)
     participant UI as Frontend React
 
     Note over Worker,API_G1: Acionado no boot ou a cada intervalo configurado
@@ -213,17 +208,20 @@ sequenceDiagram
             else 200 OK (Arquivo ZIP + Header X-Sha256)
                 Worker->>Worker: Calcular SHA-256 do arquivo baixado
                 alt SHA-256 válido
-                    Worker->>Disk: Extrair ZIP em /jogos/<id>/<versao>/
+                    Worker->>Disk: Extrair ZIP em pasta temporária e trocar data/jogos/<id>/
                 else Hash divergente
-                    Worker->>Worker: Descartar arquivo e registrar erro em log
+                    Note over Worker,Disk: Não extrai o pacote. Mantém a versão em disco, se houver, e segue para o próximo jogo.
                 end
             end
         end
     end
 
+    Note over Worker,Disk: A falha de um pacote não interrompe os outros jogos nem os de fallback
     Worker->>Disk: Limpar diretórios de jogos descontinuados
     Worker->>Disk: Gravar catalogo.json atualizado (escrita atômica .tmp -> rename)
-    Worker-->>UI: Notificar atualização (ou UI atualiza em GET /jogos)
+    Note over Worker,UI: Sem notificação. A interface lê GET /jogos ao abrir o catálogo.
+    UI->>Worker: GET /jogos
+    Worker-->>UI: Catálogo salvo
 ```
 
 ### 3.2. Ciclo de vida da partida e execução isolada
@@ -241,26 +239,22 @@ sequenceDiagram
 
     Player->>UI: Seleciona Jogo no Painel (Enter)
     UI->>UI: Transiciona para estado EM_JOGO
-    UI->>Fastify: Requisita HTML (/arquivos-jogos/<id>/<versao>/index.html)
+    UI->>Fastify: Requisita HTML (/jogos/<id>/index.html)
     Fastify-->>Iframe: Entrega assets estáticos
     Iframe->>Game: Inicializa scripts do jogo
 
     UI->>Game: postMessage(ARCADE_INIT: { type, mudo: false, recordes: [] }, "*")
     Note over Game,Player: Partida em execução no pátio (máx 5 min)
 
-    alt Jogador altera mudo
-        Player->>UI: Tecla Mudo
-        UI->>Game: postMessage(ARCADE_MUDO: { mudo })
-    end
-
     alt Jogo conclui normalmente
         Game->>UI: postMessage(PLACAR: { jogo, payload: { pontos } })
-    else Timeout de jogo (5 min) ou Inatividade (15s carga)
-        UI->>UI: Dispara encerramento forçado por timeout
+        UI->>Iframe: src = "about:blank" e desmonta
+        UI->>UI: Abre o resultado com a pontuação
+    else Abandono, 15 s sem carregar ou 5 min de partida
+        UI->>Iframe: src = "about:blank" e desmonta
+        UI->>Fastify: POST /logs (sem esperar a resposta)
+        UI->>UI: Volta ao catálogo sem placar
     end
-
-    UI->>Iframe: Desmonta iframe (src = "about:blank") e libera memória
-    UI->>UI: Transiciona para estado FIM (exibe pontuação obtida)
 ```
 
 ### 3.3. Registro de placar, fila offline e idempotência
@@ -272,7 +266,7 @@ sequenceDiagram
     autonumber
     participant UI as Frontend React
     participant Fastify as Servidor Fastify
-    participant Disk as Disco (/var/lib/recreio-arcade/)
+    participant Disk as Disco (data/)
     participant Queue as Worker de Reenvio (Fastify)
     participant API_G1 as Plataforma de Gestão (G1)
 
@@ -283,18 +277,19 @@ sequenceDiagram
     UI->>Fastify: POST /resultados { matricula, apelido, jogoId, pontuacao, avaliacao, duracao_s, ... }
 
     Fastify->>Fastify: Gerar id_partida (UUID v4) e jogado_em (ISO 8601)
-    Fastify->>Disk: Append de linha em partidas.jsonl (histórico imediato)
     Fastify->>Disk: Escrita atômica em fila/<id_partida>.json
+    Fastify->>Disk: Append de linha em partidas.jsonl
+    Fastify-->>UI: Confirmação local, sem esperar a API
 
-    Fastify->>API_G1: POST /api/placares (Bearer est_..., body com id_partida)
+    Fastify->>API_G1: POST /api/placares em segundo plano (Bearer est_..., id_partida)
 
     alt Sucesso no envio imediato (Rede OK)
         API_G1-->>Fastify: 201 Created ou 200 OK (duplicada: true)
         Fastify->>Disk: Mover fila/<id_partida>.json -> enviadas/<id_partida>.json
-        Fastify-->>UI: Resposta de sucesso
+    else Resposta 400, 404 ou 409
+        Fastify->>Disk: Mover para rejeitadas/ com o motivo
     else Falha de rede / Servidor offline / Timeout
         Note over Fastify,Disk: Placar permanece seguro em fila/<id_partida>.json
-        Fastify-->>UI: Confirmação local (jogo continua normalmente sem travar o aluno)
     end
 
     Note over Queue,API_G1: Rotina periódica de reenvio (5s, 15s, 1min, 5min)
@@ -354,13 +349,15 @@ O cronograma do projeto é organizado em quatro marcos mensais alinhados ao cale
 | Entrega | Data limite | Marco acadêmico | Foco principal do G3 | Status |
 | --- | --- | --- | --- | --- |
 | E1 | 31/08/2026 | Discovery e Viabilidade | Protótipo das 7 telas no Figma Maker e prova de conceito técnica de execução em iframe sandbox com captura de `postMessage`. | Concluído |
-| E2 | 28/09/2026 | Operação Funcional e Fila | Sincronizador com a API de Gestão (G1), cache em disco, execução via Fastify, captura e reenvio de placares com fila offline e idempotência. | Em andamento |
-| E3 | 26/10/2026 | Ambiente Kiosk e Teste de Campo | Modo kiosk restrito no Linux, mapa de teclas (`teclas.json`), coleta de votos de 1 a 5, timeouts de inatividade e execução do teste no pátio (≥ 10 jogadores, ≥ 15 partidas). | Pendente |
-| E4 | 30/11/2026 | Ajustes de Campo e Fechamento | Implementação dos 3 ajustes definidos a partir do teste de campo, tela de diagnóstico para o operador, exportação de relatórios (JSON/CSV) e documentação final. | Pendente |
+| E2 | 28/09/2026 | Operação Funcional e Fila | Sincronizador com a API de Gestão (G1), cache em disco, execução via Fastify, captura e reenvio de placares com fila offline e idempotência. | Implementado. O painel ficou parcial (sem capa, controles e filtro). Integração com a API, espera progressiva e rejeitadas foram concluídas em novembro |
+| E3 | 26/10/2026 | Ambiente Kiosk e Teste de Campo | Modo kiosk restrito no Linux, mapa de teclas (`teclas.json`), coleta de votos de 1 a 5, timeouts de inatividade e execução do teste no pátio (≥ 10 jogadores, ≥ 15 partidas). | Parcial. Inatividade e kiosk vieram na FLIP-3, e pular o voto, na FLIP-5, as duas na E4. Mapa de teclas não implementado. **Teste no pátio não realizado** |
+| E4 | 30/11/2026 | Ajustes de Campo e Fechamento | Três ajustes de origem interna, pendências anteriores e documentação final. Diagnóstico e exportação estavam no plano inicial. | Código da FLIP-2 à FLIP-6 na `main`. Documentação na FLIP-7. Diagnóstico e exportação não implementados |
+
+O gráfico abaixo é o **planejamento original**. As barras não indicam o que foi entregue; o estado real está na tabela acima.
 
 ```mermaid
 gantt
-    title Cronograma de Desenvolvimento do Fliperama Local (G3)
+    title Planejamento original de Desenvolvimento do Fliperama Local (G3)
     dateFormat  YYYY-MM-DD
     axisFormat  %d/%m
 
@@ -371,9 +368,9 @@ gantt
 
     section Sprint 2 (E2)
     Servidor Fastify e entrega estática        :done, e2_serv, 2026-09-01, 2026-09-12
-    Sincronizador com G1 e download ZIPs        :active, e2_sync, 2026-09-10, 2026-09-28
-    Fila offline em disco e idempotência        :active, e2_queue, 2026-09-14, 2026-09-28
-    Interface funcional React e catálogo        :active, e2_ui, 2026-09-15, 2026-09-28
+    Sincronizador com G1 e download ZIPs        :e2_sync, 2026-09-10, 2026-09-28
+    Fila offline em disco e idempotência        :e2_queue, 2026-09-14, 2026-09-28
+    Interface funcional React e catálogo        :e2_ui, 2026-09-15, 2026-09-28
     Marco E2 / Demonstração sem rede            :milestone, m_e2, 2026-09-28, 0d
 
     section Sprint 3 (E3)
@@ -397,20 +394,25 @@ gantt
 - Foco: validação visual e viabilidade técnica da execução isolada.
 - Entregas: protótipo das 7 telas no Figma Maker (resolução 1024×768, navegação por teclado) e demonstração em código de iframe com sandbox capturando evento `PLACAR`.
 
-#### Entrega E2 (até 28/09/2026 - sprint atual)
+#### Entrega E2 (até 28/09/2026 - implementada, painel parcial)
 
 - Foco: funcionamento offline, sincronização e fila de resultados.
-- Entregas: servidor Fastify entregando os jogos do disco, sincronizador consumindo `GET /api/jogos` e baixando zips com validação SHA-256, captura de placar com geração de `id_partida` (UUID), fila local com reenvio em intervalos progressivos (5 s, 15 s, 1 min, 5 min) e teste prático com cabo de rede desconectado.
+- Escopo planejado: servidor Fastify entregando os jogos do disco, sincronizador consumindo `GET /api/jogos` e baixando zips com validação SHA-256, captura de placar com geração de `id_partida` (UUID), fila local com reenvio em intervalos progressivos (5 s, 15 s, 1 min, 5 min) e teste prático com cabo de rede desconectado.
 
-#### Entrega E3 (até 26/10/2026)
+#### Entrega E3 (até 26/10/2026 - parcial)
 
 - Foco: ambiente kiosk e validação no pátio com alunos.
-- Entregas: Chromium em modo kiosk no Linux com bloqueio de atalhos (`Alt+F4`, `Ctrl+W`, `Alt+Tab`), tela de votação (nota de 1 a 5 estrelas com opção de pular), mapa de teclas com remapeamento em `teclas.json`, retorno à atração por inatividade e teste de campo no pátio (mínimo de 10 participantes e 15 partidas concluídas) com relatório em `docs/campo.md`.
+- Escopo planejado: Chromium em modo kiosk no Linux com bloqueio de atalhos (`Alt+F4`, `Ctrl+W`, `Alt+Tab`), tela de votação (nota de 1 a 5 estrelas com opção de pular), mapa de teclas com remapeamento em `teclas.json`, retorno à atração por inatividade e teste de campo no pátio (mínimo de 10 participantes e 15 partidas concluídas) com relatório em `docs/campo.md`.
+- Situação: kiosk e inatividade (FLIP-3) e pular o voto (FLIP-5) foram implementados na E4. Comentário no voto e mapa de teclas não foram implementados. O teste no pátio não foi realizado ([relatório de campo](../campo.md)).
 
-#### Entrega E4 (até 30/11/2026)
+#### Entrega E4 (até 30/11/2026 - código na `main`, documentação na FLIP-7)
 
-- Foco: ajustes pós-teste e fechamento do projeto.
-- Entregas: implementação dos três ajustes apontados pelos jogadores no teste de campo, tela de diagnóstico acionada por atalho reservado de teclas, exportação dos registros em JSON e CSV, e consolidação da documentação final.
+- Foco: ajustes, pendências anteriores e fechamento do projeto.
+- Ajustes apresentados na RE-20: FLIP-2, FLIP-4 (com a correção da FLIP-6) e FLIP-5, com origem em defeitos e pendências internas. Detalhes no [relatório de campo](../campo.md).
+- Pendências (RE-21): FLIP-3 (inatividade, kiosk e autostart), FLIP-5 (pular o voto, rotulada como RE-21 e também apresentada na RE-20) e parte da FLIP-2.
+- Documentação (RE-22): FLIP-7.
+- Não implementados: tela de diagnóstico e exportação em JSON e CSV. Veja o [backlog, seção 10](backlog.md).
+- Verificações na estação física: pendentes ([preparação da máquina, seção 9](../ambiente-demo.md)).
 
 ## 6. Escopo fechado da Sprint 1
 
@@ -457,35 +459,35 @@ Mapeamento entre os requisitos do projeto, os épicos do backlog e os arquivos o
 | Requisito | Épico | Componente | Estratégia de implementação |
 | --- | --- | --- | --- |
 | RF-L01 (Sync catálogo) | EPIC-01 | Fastify (`sincronizacaoService`) | Consulta `GET /api/jogos`, download condicional com `If-None-Match`, conferência de SHA-256 e extração local. |
-| RF-L02 (Operação offline) | EPIC-01 | Fastify e React (`catalogoService`) | Uso do `catalogo.json` local em disco, com aviso de modo offline na barra superior. |
-| RF-L03 (Painel de seleção) | EPIC-02 | React (`PainelSelecao`) | Grade navegável com capa, nome, autoria e controles, operada só por setas e Enter. |
-| RF-L04 (Identificação) | EPIC-02 | React (`Identificacao`) | Campo de até 9 caracteres alfanuméricos com conversão para maiúsculas e preenchimento de `ANON` se vazio. |
-| RF-L05 (Execução segura) | EPIC-03 | React e Runner (`EmJogo`) | `<iframe sandbox="allow-scripts">` sem `allow-same-origin`, ocupando a tela cheia 4:3. |
-| RF-L06 (Captura de placar) | EPIC-03 | React (`useArcadeBridge`) | Listener de `postMessage` verificando `event.source === iframe.contentWindow`, capturando pontos, acertos, erros e duração. |
-| RF-L07 (Votação) | EPIC-04 | React (`FimPartida`) | Coleta de nota de 1 a 5 estrelas e comentário opcional, com tecla dedicada para pular. |
+| RF-L02 (Operação offline) | EPIC-01 | Fastify (`catalogoService`) | Usa `data/catalogo.json`. Não há aviso de modo offline no catálogo; o painel de ranking mostra se os dados são oficiais ou locais. |
+| RF-L03 (Painel de seleção) | EPIC-02 | React (`Jogos`, `GameCard`) | Parcial: grade com nome e autores, navegação por ←/→ e Enter. Sem capa, controles, busca ou filtro. |
+| RF-L04 (Identificação) | EPIC-02 | React (`Identificacao`) | Matrícula opcional e apelido de até 9 caracteres, em maiúsculas. Vazio ou Esc gera `ANON`. |
+| RF-L05 (Execução segura) | EPIC-03 | React (`Jogo`, `GameFrame`) | `<iframe sandbox="allow-scripts">` com cabeçalho e saída visível. |
+| RF-L06 (Captura de placar) | EPIC-03 | React (`arcadeMessages`, `extrairPontuacao`) | Verifica `event.source`, o jogo ativo e a pontuação. Captura também as métricas. |
+| RF-L07 (Votação) | EPIC-04 | React (`Resultado`, `controleResultado`) | Parcial: nota de 1 a 5, e Esc pula o voto. Sem comentário. |
 | RF-L08 (Fila offline) | EPIC-01 | Fastify (`filaResultadosService`, `reenvioService`) | Gravação atômica em `fila/<id_partida>.json`, reenvios em intervalos progressivos (5 s, 15 s, 1 min, 5 min) e idempotência via `id_partida`. |
-| RF-L09 (Retorno por inatividade) | EPIC-02 | React (`useInactivityTimer`) | Retorno à atração após 60 s no painel ou 20 s no fim da partida, com limpeza do apelido. |
-| RF-L10 (Limpeza de memória) | EPIC-03 | React (`EmJogo`) | Desmontagem do iframe, redirecionamento para `about:blank` e liberação de recursos do processo auxiliar. |
-| RF-L11 (100% teclado) | EPIC-02 | React (`useKeyboardNav`) | Captura global de eventos de teclado, mantendo foco visual em todos os elementos navegáveis. |
-| RF-L12 (Kiosk restrito) | EPIC-03 | Sistema operacional e Chromium | Execução sob `--kiosk`, bloqueio de atalhos de saída (`Alt+F4`, `Ctrl+W`, `Alt+Tab`) e ausência de barra de endereços. |
-| RF-L13 (Mapa de teclas) | EPIC-02 | React e disco (`teclas.json`) | Mapa gráfico na tela de atração e tela de remapeamento com dados persistidos em disco. |
-| RF-L14 (Resolução mínima) | EPIC-02 | CSS e tokens visuais | Layout dimensionado para 1024×768 (4:3) com contraste alto para leitura a dois metros. |
-| RF-L15 (Persistência em disco) | EPIC-01 | Fastify (`storageUtils`) | Escrita atômica em arquivo temporário com renomeação para estados e formato append-only (`.jsonl`) para histórico. |
-| RF-L16 (Dados somente-leitura) | EPIC-03 | React e Runner (`useArcadeBridge`) | Envio de `ARCADE_INIT` após o carregamento com `mudo: false` e `recordes: []`, sem identificação prévia do jogador. |
+| RF-L09 (Retorno por inatividade) | EPIC-02 | React (`controleInatividade`) | Volta à atração após 60 s no catálogo ou 20 s no resultado. A identificação não tem tempo limite. |
+| RF-L10 (Limpeza de memória) | EPIC-03 | React (`Jogo`, `controleTempoJogo`) | Aponta o iframe para `about:blank` antes de removê-lo. O consumo de memória não foi medido. |
+| RF-L11 (100% teclado) | EPIC-02 | React (funções `decidirTecla*` e `processarTeclaCatalogo`) | Setas, Enter e Esc no fluxo do jogador. Tab chega ao botão de saída do jogo. Com o foco no iframe, o Esc não chega ao fliperama. O botão de `/manage` não faz parte do quiosque. |
+| RF-L12 (Kiosk restrito) | EPIC-03 | `scripts/kiosk.sh`, `scripts/kiosk.xbindkeysrc` e `controleInatividade` | Chromium em `--kiosk`. A página cancela `Ctrl+W` e `F11` quando recebe a tecla. No X11, o xbindkeys captura `Ctrl+W`, `F11`, `Alt+F4` e `Alt+Tab`. Falta validar na estação. |
+| RF-L13 (Mapa de teclas) | EPIC-02 | — | Não implementado. |
+| RF-L14 (Resolução mínima) | EPIC-02 | CSS | Layout para 1024×768. Falta validar a leitura a dois metros na estação. |
+| RF-L15 (Persistência em disco) | EPIC-01 | Fastify (`server/utils/arquivos.ts`) | Arquivo temporário e renomeação para estados. Histórico e log em `.jsonl`. Não há `teclas.json`. |
+| RF-L16 (Dados somente-leitura) | EPIC-03 | React (`arcadeMessages`) | Envia `ARCADE_INIT` após o carregamento, com `mudo: false` e `recordes: []`. Não envia apelido nem recordes reais. |
 | RF-L17 (Histórico em disco) | EPIC-04 | Fastify (`partidas.jsonl`) | Registro de cada partida concluída em linha individual, alimentando o ranking local. |
-| RF-L18 (Ranking offline) | EPIC-02 | React e Fastify | Combinação dos dados de `partidas.jsonl` com `ranking-oficial.json`, indicando a origem na tela. |
-| RF-L19 (Boot automático) | EPIC-01 | Linux systemd e autostart | Inicialização do Fastify e do Chromium direto na tela de atração ao ligar o computador na tomada. |
-| RF-L20 (Configuração externa) | EPIC-01 | Fastify (`config.json`) | Leitura de URL da API e token da estação fora do código e do navegador. |
-| RF-L21 (Diagnóstico) | EPIC-04 | React (`DiagnosticoModal`) | Modal aberto por atalho reservado de teclas com status de conexão, fila, disco e logs. |
-| RF-L22 (Timeout de jogo) | EPIC-03 | React e Fastify | Encerramento automático após 15 segundos sem carga ou 5 minutos de partida, registrando o motivo em log. |
-| RF-L23 (Mudo global) | EPIC-03 | React (`useAudioControl`) | Alternância de áudio por tecla única, retendo o estado entre partidas e enviando `ARCADE_MUDO`. |
-| RF-L24 (Mensagens amigáveis) | EPIC-02 | React (`ErrorBoundary`) | Mensagens diretas sem termos técnicos ou códigos HTTP na interface. |
-| RF-L25 (Exportação de dados) | EPIC-04 | Fastify (`exportService`) | Geração de arquivos `.json` e `.csv` consolidados para o relatório `docs/campo.md`. |
-| RF-L26 (Filtro de apelido) | EPIC-02 | React e Fastify (`badWordsFilter`) | Bloqueio de apelidos presentes na lista de termos bloqueados da configuração. |
+| RF-L18 (Ranking offline) | EPIC-02 | React (`RankingPainel`) e Fastify (`rankingService`) | Combina `partidas.jsonl` com `ranking-oficial.json` e indica a origem na tela. |
+| RF-L19 (Boot automático) | EPIC-01 | Autostart do GNOME e `scripts/kiosk.sh` | Configuração manual, descrita no guia da máquina. Falta validar o boot na estação. |
+| RF-L20 (Configuração externa) | EPIC-01 | Fastify (`configService`, `.env`) | URL da API, token e intervalos fora do código e do navegador. |
+| RF-L21 (Diagnóstico) | EPIC-04 | — | Não implementado. |
+| RF-L22 (Timeout de jogo) | EPIC-03 | React (`controleTempoJogo`) e Fastify (`logSessaoService`) | Encerra após 15 s sem carregar ou 5 min de partida e registra o motivo via `POST /logs`. |
+| RF-L23 (Mudo global) | EPIC-03 | — | Não implementado. |
+| RF-L24 (Mensagens amigáveis) | EPIC-02 | React (`JogosErro`, `avisoTimeout`, `Identificacao`) | Parcial: avisos em português, sem códigos HTTP. Duas mensagens ainda citam "servidor", e não há `ErrorBoundary`. |
+| RF-L25 (Exportação de dados) | EPIC-04 | — | Não implementado. |
+| RF-L26 (Filtro de apelido) | EPIC-02 | React (`validarApelido`) e Fastify (`badWordsFilter`) | Lista em `config.json`, verificada na tela e no servidor. Não detecta trocas como `M3RDA`. |
 
 ## 8. Entregas e avaliação
 
-Regras da disciplina que definem o que cada entrega precisa demonstrar. Os requisitos do produto estão em [requisitos.md](requisitos.md).
+Regras da disciplina que definem o que cada entrega **precisa** demonstrar. Esta seção não indica o que foi entregue; o estado real está na seção 5. O teste de campo exigido abaixo não foi realizado ([relatório de campo](../campo.md)). Os requisitos do produto estão em [requisitos.md](requisitos.md).
 
 ### 8.1. Cronograma
 
@@ -526,6 +528,17 @@ Regras da disciplina que definem o que cada entrega precisa demonstrar. Os requi
 | Fase | E2 (até 28/09) | E3 (até 26/10) | Opcionais |
 | --- | --- | --- | --- |
 | G3 | Sincronização, cache em disco, painel de seleção, execução do jogo, captura e envio de placar, e fila de reenvio | Votação ao término da partida, proteção de kiosk, mapa de teclas, retorno por inatividade e registro de log da sessão | Modo torneio ou placar da sessão, e script de instalação empacotado |
+
+#### Proteção de kiosk implementada
+
+| Atalho | Página (React) | Sessão X11 (xbindkeys) |
+| --- | --- | --- |
+| `Ctrl+W` | Cancela se receber a tecla | Captura |
+| `F11` | Cancela se receber a tecla | Captura |
+| `Alt+F4` | Não trata | Captura |
+| `Alt+Tab` | Não trata | Captura |
+
+O bloqueio efetivo depende do `xbindkeys`, iniciado pelo `scripts/kiosk.sh` numa sessão Xorg com o GNOME configurado pelo [guia da máquina](../ambiente-demo.md). Com o foco no iframe, a página não recebe as teclas. O script recusa Wayland, reabre o Chromium e reinicia o Fastify e o `xbindkeys` se eles caírem. Variantes como `Ctrl+Shift+W`, `Ctrl+F4`, `Ctrl+T` e `Ctrl+N` não são capturadas. Falta validar os atalhos na estação física.
 
 ### 8.3. Critérios de aceitação
 

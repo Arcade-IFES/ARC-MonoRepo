@@ -7,6 +7,7 @@ theme:
 nav:
   - Início: index.md
   - Ambiente de demonstração: ambiente-demo.md
+  - Relatório de campo: campo.md
   - Planejamento:
       - Requisitos: planejamento/requisitos.md
       - Backlog: planejamento/backlog.md
