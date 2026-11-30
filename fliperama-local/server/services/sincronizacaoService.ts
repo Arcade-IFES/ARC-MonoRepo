@@ -1,7 +1,7 @@
 import AdmZip from 'adm-zip'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { buscarCatalogo, salvarCatalogo, type ItemCatalogo } from './catalogoService'
 import { adaptarArquivoDoJogo } from './adaptacaoJogosService'
@@ -114,6 +114,116 @@ async function consultarCatalogoComRetry(
   throw ultimoErro
 }
 
+function itemDaApiEmDisco(item: ItemCatalogo): boolean {
+  return (
+    (item.origem === 'api' || Boolean(item.sha256)) &&
+    existsSync(path.join(PASTA_JOGOS, item.id, 'index.html'))
+  )
+}
+
+/**
+ * Extrai e adapta o pacote numa pasta temporária e só então troca a pasta do
+ * jogo. Se algo falhar, a versão anterior continua intacta.
+ */
+async function instalarPacote(buffer: Buffer, jogoId: string, pastaJogo: string) {
+  const pastaTemporaria = await mkdtemp(path.join(PASTA_JOGOS, '.pacote-'))
+  const pastaNova = path.join(pastaTemporaria, 'nova')
+  const pastaAnterior = path.join(pastaTemporaria, 'anterior')
+
+  try {
+    await mkdir(pastaNova)
+    new AdmZip(buffer).extractAllTo(pastaNova, true)
+    // Também falha se o pacote não tiver index.html.
+    await adaptarArquivoDoJogo(path.join(pastaNova, 'index.html'), jogoId)
+
+    const tinhaAnterior = existsSync(pastaJogo)
+    if (tinhaAnterior) await rename(pastaJogo, pastaAnterior)
+    try {
+      await rename(pastaNova, pastaJogo)
+    } catch (erro) {
+      if (tinhaAnterior) await rename(pastaAnterior, pastaJogo)
+      throw erro
+    }
+  } finally {
+    await rm(pastaTemporaria, { recursive: true, force: true }).catch(() => {})
+  }
+}
+
+async function sincronizarJogoDaApi(
+  remoto: JogoRemotoG1,
+  anterior: ItemCatalogo | undefined,
+  apiUrl: string,
+  timeoutMs: number
+): Promise<ItemCatalogo> {
+  const pastaJogo = path.join(PASTA_JOGOS, remoto.id)
+  const caminhoHtml = path.join(pastaJogo, 'index.html')
+  const autores = Array.isArray(remoto.autores)
+    ? remoto.autores.join(', ')
+    : String(remoto.autores ?? '')
+
+  const cacheValido =
+    Boolean(remoto.sha256) &&
+    anterior?.sha256 === remoto.sha256 &&
+    existsSync(caminhoHtml)
+
+  if (cacheValido) {
+    await adaptarArquivoDoJogo(caminhoHtml, remoto.id)
+  } else {
+    const urlPacote =
+      remoto.pacote_url ||
+      `${apiUrl}/api/jogos/${encodeURIComponent(remoto.id)}/pacote`
+
+    const headersPacote: Record<string, string> = {}
+    if (anterior?.sha256 && existsSync(caminhoHtml)) {
+      headersPacote['If-None-Match'] = `"${anterior.sha256}"`
+    }
+
+    const respostaPacote = await fetchComTimeout(
+      urlPacote,
+      Object.keys(headersPacote).length > 0 ? { headers: headersPacote } : undefined,
+      timeoutMs
+    )
+
+    if (respostaPacote.status === 304 && existsSync(caminhoHtml)) {
+      await adaptarArquivoDoJogo(caminhoHtml, remoto.id)
+    } else {
+      if (!respostaPacote.ok) {
+        throw new Error(
+          `Erro ao baixar pacote de ${remoto.id} na API G1: ${respostaPacote.status}`
+        )
+      }
+
+      const buffer = Buffer.from(await respostaPacote.arrayBuffer())
+      const hashCalculado = calcularSha256(buffer)
+      const hashEsperado = (
+        remoto.sha256 ||
+        respostaPacote.headers.get('x-sha256') ||
+        ''
+      )
+        .trim()
+        .toLowerCase()
+
+      if (hashEsperado && hashCalculado !== hashEsperado) {
+        throw new Error(
+          `Hash SHA-256 divergente para ${remoto.id}: esperado ${hashEsperado}, calculado ${hashCalculado}`
+        )
+      }
+
+      await instalarPacote(buffer, remoto.id, pastaJogo)
+    }
+  }
+
+  return {
+    id: remoto.id,
+    nome: remoto.nome,
+    autores,
+    caminho: `http://localhost:3000/arquivos-jogos/${remoto.id}/index.html`,
+    origem: 'api',
+    ...(remoto.versao ? { versao: remoto.versao } : {}),
+    ...(remoto.sha256 ? { sha256: remoto.sha256 } : {}),
+  }
+}
+
 async function sincronizarJogosDaApiG1(
   catalogoAnterior: ItemCatalogo[],
   opcoes: OpcoesSincronizacao
@@ -132,11 +242,7 @@ async function sincronizarJogosDaApiG1(
       atrasoRetryMs
     )
   } catch {
-    const preservados = catalogoAnterior.filter(
-      (item) =>
-        (item.origem === 'api' || Boolean(item.sha256)) &&
-        existsSync(path.join(PASTA_JOGOS, item.id, 'index.html'))
-    )
+    const preservados = catalogoAnterior.filter(itemDaApiEmDisco)
     return { jogosApi: preservados, apiAcessivel: false }
   }
 
@@ -148,84 +254,22 @@ async function sincronizarJogosDaApiG1(
       continue
     }
 
-    const pastaJogo = path.join(PASTA_JOGOS, remoto.id)
-    const caminhoHtml = path.join(pastaJogo, 'index.html')
     const anterior = porIdAnterior.get(remoto.id)
-    const autores = Array.isArray(remoto.autores)
-      ? remoto.autores.join(', ')
-      : String(remoto.autores ?? '')
 
-    const cacheValido =
-      Boolean(remoto.sha256) &&
-      anterior?.sha256 === remoto.sha256 &&
-      existsSync(caminhoHtml)
-
-    if (cacheValido) {
-      await adaptarArquivoDoJogo(caminhoHtml, remoto.id).catch((erro) => {
-        if ((erro as NodeJS.ErrnoException).code !== 'ENOENT') throw erro
-      })
-    } else {
-      const urlPacote =
-        remoto.pacote_url ||
-        `${config.apiUrl}/api/jogos/${encodeURIComponent(remoto.id)}/pacote`
-
-      const headersPacote: Record<string, string> = {}
-      if (anterior?.sha256 && existsSync(caminhoHtml)) {
-        headersPacote['If-None-Match'] = `"${anterior.sha256}"`
-      }
-
-      const respostaPacote = await fetchComTimeout(
-        urlPacote,
-        Object.keys(headersPacote).length > 0 ? { headers: headersPacote } : undefined,
-        timeoutMs
+    try {
+      jogosApi.push(
+        await sincronizarJogoDaApi(remoto, anterior, config.apiUrl, timeoutMs)
       )
-
-      if (respostaPacote.status === 304 && existsSync(caminhoHtml)) {
-        await adaptarArquivoDoJogo(caminhoHtml, remoto.id).catch((erro) => {
-          if ((erro as NodeJS.ErrnoException).code !== 'ENOENT') throw erro
-        })
-      } else {
-        if (!respostaPacote.ok) {
-          throw new Error(
-            `Erro ao baixar pacote de ${remoto.id} na API G1: ${respostaPacote.status}`
-          )
-        }
-
-        const buffer = Buffer.from(await respostaPacote.arrayBuffer())
-        const hashCalculado = calcularSha256(buffer)
-        const hashEsperado = (
-          remoto.sha256 ||
-          respostaPacote.headers.get('x-sha256') ||
-          ''
-        )
-          .trim()
-          .toLowerCase()
-
-        if (hashEsperado && hashCalculado !== hashEsperado) {
-          throw new Error(
-            `Hash SHA-256 divergente para ${remoto.id}: esperado ${hashEsperado}, calculado ${hashCalculado}`
-          )
-        }
-
-        await mkdir(pastaJogo, { recursive: true })
-        const zip = new AdmZip(buffer)
-        zip.extractAllTo(pastaJogo, true)
-
-        await adaptarArquivoDoJogo(caminhoHtml, remoto.id).catch((erro) => {
-          if ((erro as NodeJS.ErrnoException).code !== 'ENOENT') throw erro
-        })
-      }
+    } catch (erro) {
+      // Um pacote com problema não pode impedir os outros jogos nem os fallbacks.
+      const mantido = anterior !== undefined && itemDaApiEmDisco(anterior)
+      console.warn(
+        `Não foi possível sincronizar ${remoto.id}; ` +
+          (mantido ? 'mantendo a versão já baixada.' : 'o jogo da API fica fora do catálogo.'),
+        erro instanceof Error ? erro.message : erro
+      )
+      if (mantido) jogosApi.push(anterior)
     }
-
-    jogosApi.push({
-      id: remoto.id,
-      nome: remoto.nome,
-      autores,
-      caminho: `http://localhost:3000/arquivos-jogos/${remoto.id}/index.html`,
-      origem: 'api',
-      ...(remoto.versao ? { versao: remoto.versao } : {}),
-      ...(remoto.sha256 ? { sha256: remoto.sha256 } : {}),
-    })
   }
 
   return { jogosApi, apiAcessivel: true }

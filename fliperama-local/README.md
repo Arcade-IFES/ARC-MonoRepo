@@ -84,6 +84,8 @@ Na inicialização do servidor ou ao receber `POST /sincronizar`, o fliperama co
 
 Para cada jogo aprovado que a API retorna, o servidor compara o `sha256` com o registrado em `data/catalogo.json`. Se o pacote já estiver em `data/jogos/<id>/` com o mesmo hash, o fliperama reutiliza os arquivos locais sem baixar o zip de novo. Quando o pacote é novo ou mudou de hash, o servidor baixa o `.zip` em `pacote_url`, confere o SHA-256, extrai os arquivos em `data/jogos/<id>/` e embute o `questoes.json` dentro do `index.html`, já que o iframe com `sandbox="allow-scripts"` tem origem opaca e bloqueia `fetch('questoes.json')` por CORS.
 
+O pacote é extraído e adaptado numa pasta temporária antes de substituir a versão em uso. Se um pacote falhar (download, hash, zip inválido ou sem `index.html`), o fliperama mantém a versão que já estava em disco, se houver, e continua com os outros jogos e os de fallback.
+
 Depois de processar a lista da API, o sincronizador inclui os cinco jogos de fallback definidos em `server/services/sincronizacaoService.ts` (`orbita-do-saber`, `logica-em-dungeon`, `corrida-contra-o-sino`, `estrelas-da-ciencia` e `encaixe-cientifico`), baixados do GitHub na primeira sincronização, e salva `data/catalogo.json` por escrita atômica. Se a API e a internet estiverem fora do ar, o servidor mantém o catálogo já salvo em disco.
 
 ## Como o placar entra no ranking

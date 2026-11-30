@@ -14,7 +14,7 @@ Passo a passo para deixar a máquina do pátio pronta para a demonstração do F
 | Usuário | Usuário dedicado `arcade`, sem sudo, com login automático | Se alguém escapar do kiosk, cai numa conta sem privilégio. |
 | Bloqueio de atalhos | Configuração do GNOME e `xbindkeys` | O X11 recebe as combinações antes do navegador e do iframe. |
 | Inicialização | O autostart do GNOME chama `scripts/kiosk.sh`, que sobe o servidor e supervisiona o navegador | O Chromium volta à atração se o processo encerrar. |
-| Plataforma de Gestão (G1) | Desligada na demo; `API_G1` aponta para um endereço sem serviço | Os placares ficam na fila local, o que demonstra a operação offline. |
+| Plataforma de Gestão (G1) | Ligada na demo; `API_G1` aponta para a API de produção | A demo mostra os jogos aprovados no portal. Se a API ou a rede cair, os jogos já baixados e os de fallback continuam disponíveis. |
 
 ## 1. Instalar o Ubuntu
 
@@ -68,7 +68,7 @@ npm ci
 npm run build
 ```
 
-O `npm run build` só compila o frontend e não precisa de internet. Os 5 jogos de fallback (incluindo o Encaixe Científico) são baixados do GitHub pelo servidor na primeira sincronização e gravados em `data/jogos/`. Por isso a máquina precisa de internet na primeira vez que o servidor subir. Depois disso, os jogos ficam em disco e a demonstração funciona sem rede.
+O `npm run build` só compila o frontend e não precisa de internet. Na primeira sincronização, o servidor baixa os jogos aprovados no portal e, do GitHub, os 5 jogos de fallback (incluindo o Encaixe Científico). Todos ficam em `data/jogos/`. Por isso a máquina precisa de internet na primeira vez que o servidor subir. Depois disso, os jogos ficam em disco e a demonstração funciona sem rede.
 
 O `npm ci` precisa instalar as dependências de desenvolvimento, porque o servidor roda com `tsx`. Não usar `--omit=dev`.
 
@@ -79,11 +79,21 @@ cat > ~/arcade/fliperama-local/.env <<'EOF'
 PORT=3000
 MODO_OPERACAO=local
 CORS_ORIGIN=http://localhost:3000
-API_G1=http://127.0.0.1:9
+API_G1=https://recreio-arcade-api.onrender.com
+TOKEN_ESTACAO=est_...
+SYNC_INTERVAL_MS=300000
+SYNC_TIMEOUT_MS=45000
 EOF
+chmod 600 ~/arcade/fliperama-local/.env
 ```
 
-`API_G1=http://127.0.0.1:9` aponta para uma porta sem serviço. O envio falha na hora e o placar fica na fila de reenvio.
+Substitua `est_...` pelo token da estação gerado por um curador do G1. Não versione nem compartilhe o token. Sem um token válido, os jogos do portal são baixados, mas os placares ficam na fila de reenvio.
+
+Com o token válido, os placares vão para a produção, inclusive os que já estavam na fila, e as partidas identificadas podem entrar no ranking público. Combine os testes com o G1. Placares de jogos que não estão cadastrados no portal, como pode ocorrer com os de fallback, são recusados com 404 e vão para `data/rejeitadas/`.
+
+Antes da demo, inicie o quiosque com internet e espere a sincronização. Confira o catálogo e jogue cada jogo até o placar. Depois, repita o teste sem rede. Não apague `data/`, porque é dela que vêm os jogos offline.
+
+Para demonstrar só a operação offline, use `API_G1=http://127.0.0.1:9`, uma porta sem serviço. O envio falha na hora e o placar fica na fila de reenvio.
 
 ## 6. Script de inicialização
 
@@ -186,7 +196,7 @@ As verificações abaixo estão pendentes na estação física. Use o navegador 
 | Boot automático | Reiniciar a máquina com o login automático e a nova entrada do GNOME configurados | O GNOME inicia `scripts/kiosk.sh` na conta `arcade` em Xorg e o navegador abre direto na atração em tela cheia. |
 | Chaveiro | Observar a primeira abertura do navegador pelo autostart, inclusive com perfil dedicado novo em uma instalação nova | A atração fica visível sem pedido de senha do chaveiro. |
 | Memória | Pela conta do grupo, rodar `free -h` com o quiosque aberto e um jogo rodando | Anotar o valor. O orçamento do contexto do G3 prevê cerca de 700 MB para sistema e interface gráfica. |
-| Offline | Com os jogos de fallback já em disco, desconectar a rede, reiniciar a máquina e jogar uma partida | O autostart abre a atração, o catálogo e a partida funcionam e o placar fica na fila. |
+| Offline | Com os jogos do portal e os de fallback já em disco, desconectar a rede, reiniciar a máquina e jogar uma partida | O autostart abre a atração, o catálogo e a partida funcionam e o placar fica na fila. |
 | Escape | Testar Ctrl+W, Alt+F4, F11 e Alt+Tab com foco na página e no iframe. Conferir também Super e as variantes listadas abaixo. | As quatro combinações cobertas mantêm a aplicação em tela cheia. Registrar o comportamento das demais e confirmar setas, Enter e Escape. |
 | Recuperação | Encerrar o processo do Chromium pela conta de manutenção | O script abre outro processo na tela de atração. |
 | Queda de auxiliar | Encerrar Fastify e `xbindkeys`, um por vez, pela conta de manutenção | A janela permanece aberta, o auxiliar volta a responder e os atalhos voltam a ser capturados. |
@@ -203,4 +213,4 @@ As verificações abaixo estão pendentes na estação física. Use o navegador 
 - O GNOME deve gastar mais que os cerca de 700 MB que o contexto do G3 reserva para sistema e interface. Medir com `free -h` e registrar o valor.
 - A documentação do projeto cita Chromium e a demo usa Chrome. O motor é o mesmo, mas o desvio precisa constar no relatório.
 - O RNF-L09 não é atendido. Ele pede instalação por comando único documentado no README, e este checklist é manual.
-- O envio real de placares ao G1 não aparece na demo, só o enfileiramento.
+- O envio real de placares ao G1 depende de um token de estação válido, da rede e de o jogo estar cadastrado no portal. Sem token ou rede, a demo mostra só o enfileiramento.

@@ -1,7 +1,7 @@
 import AdmZip from 'adm-zip'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
@@ -10,7 +10,7 @@ import { obterConfiguracaoG1 } from '../server/services/configService'
 import { buscarCatalogo, prepararCatalogo } from '../server/services/catalogoService'
 import { enviarResultadoParaG1 } from '../server/services/envioResultadosService'
 import { buscarFilaResultados, prepararFilaResultados } from '../server/services/filaResultadosService'
-import { sincronizarJogos } from '../server/services/sincronizacaoService'
+import { JOGOS, sincronizarJogos } from '../server/services/sincronizacaoService'
 import { registrarRotaResultados } from '../server/routes/resultados'
 import { gerarSqlSeedJogos } from '../scripts/seed-jogos-api-local'
 
@@ -212,7 +212,7 @@ test('US2: sincronizarJogos baixa pacote da API G1, valida sha256, adapta questo
   }
 })
 
-test('US2: sincronizarJogos rejeita pacote com sha256 corrompido', async () => {
+test('US2: pacote com problema não entra no catálogo nem bloqueia os outros jogos e os fallbacks', async () => {
   const pastaTeste = await mkdtemp(path.join(tmpdir(), 'fliperama-sync-corrupt-'))
   const pastaOriginal = process.cwd()
   const fetchOriginal = globalThis.fetch
@@ -221,32 +221,106 @@ test('US2: sincronizarJogos rejeita pacote com sha256 corrompido', async () => {
     process.chdir(pastaTeste)
     await prepararCatalogo()
 
-    const pacote = criarPacoteZipJogo('quiz-invaders', 'Quiz Invaders')
+    const pacote = criarPacoteZipJogo('jogo-ok', 'Jogo OK')
+    const remoto = (id: string, sha256: string) => ({
+      id, nome: id, autores: ['G1'], versao: '1.0.0', sha256,
+      pacote_url: `http://localhost:4000/api/jogos/${id}/pacote`,
+    })
+    for (const jogo of JOGOS) {
+      const pasta = path.join('data/jogos', `${jogo.repositorio.split('/').pop()}-main`)
+      await mkdir(pasta, { recursive: true })
+      // O marcador indica que a cópia já foi adaptada.
+      await writeFile(
+        path.join(pasta, jogo.arquivoInicial),
+        '<script>/* fliperama: placar da copia local */</script>'
+      )
+    }
 
     globalThis.fetch = async (url) => {
       const urlStr = String(url)
       if (urlStr.endsWith('/api/jogos')) {
-        return new Response(
-          JSON.stringify([
-            {
-              id: 'quiz-invaders',
-              nome: 'Quiz Invaders',
-              autores: ['G1'],
-              versao: '1.0.0',
-              sha256: '0'.repeat(64),
-              pacote_url: 'http://localhost:4000/api/jogos/quiz-invaders/pacote',
-            },
-          ]),
-          { status: 200 }
-        )
+        return new Response(JSON.stringify([
+          remoto('hash-errado', '0'.repeat(64)),
+          remoto('fora-do-ar', pacote.sha256),
+          remoto('jogo-ok', pacote.sha256),
+        ]), { status: 200 })
       }
-      return new Response(new Uint8Array(pacote.buffer), { status: 200 })
+      if (urlStr.includes('/fora-do-ar/')) return new Response('', { status: 500 })
+      if (urlStr.includes('/pacote')) {
+        return new Response(new Uint8Array(pacote.buffer), { status: 200 })
+      }
+      return new Response('[]', { status: 200 })
     }
 
-    await assert.rejects(
-      async () => sincronizarJogos({ incluirFallbackGithub: false }),
-      /Hash SHA-256 divergente/
+    const catalogo = await sincronizarJogos({ atualizarFallbackExistente: false })
+    assert.deepEqual(
+      catalogo.map((item) => item.id),
+      ['jogo-ok', ...JOGOS.map((jogo) => jogo.id)]
     )
+    assert.deepEqual(await buscarCatalogo(), catalogo)
+    await assert.rejects(() => stat('data/jogos/hash-errado'), { code: 'ENOENT' })
+  } finally {
+    globalThis.fetch = fetchOriginal
+    process.chdir(pastaOriginal)
+    await rm(pastaTeste, { recursive: true, force: true })
+  }
+})
+
+test('US2: atualização com problema mantém intacta a versão já baixada', async () => {
+  const pastaTeste = await mkdtemp(path.join(tmpdir(), 'fliperama-sync-mantem-'))
+  const pastaOriginal = process.cwd()
+  const fetchOriginal = globalThis.fetch
+
+  try {
+    process.chdir(pastaTeste)
+    await prepararCatalogo()
+
+    const valido = criarPacoteZipJogo('quiz-invaders', 'Quiz Invaders')
+    const zipSemIndex = new AdmZip()
+    zipSemIndex.addFile('questoes.json', Buffer.from('{}'))
+    const semIndex = zipSemIndex.toBuffer()
+    const naoZip = Buffer.from('isto não é um zip')
+    const sha = (buffer: Buffer) => createHash('sha256').update(buffer).digest('hex')
+
+    let atual = { buffer: valido.buffer, sha256: valido.sha256, versao: '1.0.0' }
+    globalThis.fetch = async (url) => {
+      const urlStr = String(url)
+      if (urlStr.endsWith('/api/jogos')) {
+        return new Response(JSON.stringify([{
+          id: 'quiz-invaders', nome: 'Quiz Invaders', autores: ['G1'],
+          versao: atual.versao, sha256: atual.sha256,
+          pacote_url: 'http://localhost:4000/api/jogos/quiz-invaders/pacote',
+        }]), { status: 200 })
+      }
+      if (urlStr.includes('/pacote')) {
+        return new Response(new Uint8Array(atual.buffer), { status: 200 })
+      }
+      return new Response('[]', { status: 200 })
+    }
+
+    const inicial = await sincronizarJogos({ incluirFallbackGithub: false })
+    const pasta = 'data/jogos/quiz-invaders'
+    const html = await readFile(path.join(pasta, 'index.html'), 'utf-8')
+    const questoes = await readFile(path.join(pasta, 'questoes.json'), 'utf-8')
+
+    for (const problema of [
+      { buffer: valido.buffer, sha256: '0'.repeat(64), versao: '2.0.0' },
+      { buffer: naoZip, sha256: sha(naoZip), versao: '2.0.1' },
+      { buffer: semIndex, sha256: sha(semIndex), versao: '2.0.2' },
+    ]) {
+      atual = problema
+      assert.deepEqual(await sincronizarJogos({ incluirFallbackGithub: false }), inicial)
+      assert.equal(await readFile(path.join(pasta, 'index.html'), 'utf-8'), html)
+      assert.equal(await readFile(path.join(pasta, 'questoes.json'), 'utf-8'), questoes)
+      assert.deepEqual(await readdir('data/jogos'), ['quiz-invaders'])
+    }
+
+    const novo = criarPacoteZipJogo('quiz-invaders', 'Quiz Invaders 2')
+    atual = { ...novo, versao: '3.0.0' }
+    const atualizado = await sincronizarJogos({ incluirFallbackGithub: false })
+    assert.equal(atualizado[0].versao, '3.0.0')
+    assert.match(await readFile(path.join(pasta, 'index.html'), 'utf-8'), /Quiz Invaders 2/)
+    assert.deepEqual(await readdir('data/jogos'), ['quiz-invaders'])
   } finally {
     globalThis.fetch = fetchOriginal
     process.chdir(pastaOriginal)
