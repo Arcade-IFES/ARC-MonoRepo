@@ -528,8 +528,8 @@ Construir tela de diagnóstico, exportar dados da sessão, implementar os três 
 | EPIC-04 | US-24 | Desenvolver tela de diagnóstico por combinação de teclas reservada | Matheus / Maycon | Não implementado |
 | EPIC-04 | US-25 | Desenvolver rotina de exportação da sessão em formatos JSON e CSV | César | Não implementado |
 | — | — | Implementar o ajuste #1 (planejado para depois do teste de campo) | João Victor | Concluído (FLIP-2, César); origem interna, sem teste de campo |
-| — | — | Implementar o ajuste #2 (planejado para depois do teste de campo) | Matheus | Concluído (FLIP-4, Maycon); origem interna, sem teste de campo |
-| — | — | Implementar o ajuste #3 (planejado para depois do teste de campo) | César / Maycon | Concluído (FLIP-6, Maycon); origem interna, sem teste de campo |
+| — | — | Implementar o ajuste #2 (planejado para depois do teste de campo) | Matheus | Concluído (FLIP-4, com a correção da FLIP-6, Maycon); origem interna, sem teste de campo |
+| — | — | Implementar o ajuste #3 (planejado para depois do teste de campo) | César / Maycon | Concluído (FLIP-5, Matheus); origem interna, sem teste de campo |
 | — | — | Consolidar documentação final e encerramento de pendências | Toda a equipe | Documentação na FLIP-7; pendências na seção 10 |
 
 ### Critérios de Conclusão
@@ -541,7 +541,7 @@ Construir tela de diagnóstico, exportar dados da sessão, implementar os três 
 
 ### Observações
 
-> Os três ajustes entregues são a FLIP-2, a FLIP-4 e a FLIP-6. Eles vieram de defeitos e pendências internas. Veja o [relatório de campo](../campo.md).
+> Os três ajustes entregues são a FLIP-2, a FLIP-4 (com a correção da FLIP-6) e a FLIP-5. Eles vieram de defeitos e pendências internas. Veja o [relatório de campo](../campo.md).
 
 ---
 
@@ -591,9 +591,9 @@ Construir tela de diagnóstico, exportar dados da sessão, implementar os três 
 | Os 20 s no resultado descartam o placar | O fliperama volta à atração sem salvar como `ANON` | A FLIP-3 pedia o retorno com limpeza dos dados da sessão e não previa salvar o placar |
 | Bloqueio de atalhos (RF-L12) | A página só cobre `Ctrl+W` e `F11`, quando recebe a tecla. O bloqueio efetivo depende do xbindkeys em X11. Outras variantes não são capturadas | A FLIP-3 dividiu a proteção entre a página e a sessão gráfica. Falta testar na estação |
 | Exportar relatório em JSON e CSV (RF-L25, US-25) | Não implementado | A exportação ficou fora do escopo da FLIP-3 e não teve issue própria na E4 |
-| Workspace do Multica `fliperama-local` (prefixo FLIP), em vez do workspace único `ARC` da turma | O G3 usou um workspace separado | **Motivo pendente de confirmação pelo G3**, sem registro no repositório ou nas issues |
+| Workspace do Multica `fliperama-local` (prefixo FLIP), em vez do workspace único `ARC` da turma | O G3 usou um workspace separado | a Aula 14 pede um workspace único da turma com prefixo `ARC`. O G3 criou o `fliperama-local` (prefixo `FLIP`) porque, até 28/11, os outros grupos não tinham respondido sobre o workspace da turma, e o nome `ARC` já estava em uso no Multica. Por isso as issues do G3 aparecem como `FLIP-n`. |
 | URLs da API do G1 | O README, o `.env.example` e a [referência da API](../referencia/api-gestao-g1.md) agora usam `recreio-arcade-api.onrender.com`. O endereço antigo, `plataforma-gestao-api.onrender.com`, é outra instalação e ainda respondia em 29/11/2026 | A documentação foi alinhada na FLIP-7. Falta o G1 confirmar qual é a instalação oficial |
-| Os jogos não abrem com `npm run start:local` ou `npm run start:integrado` num clone limpo | O Vite procura os jogos em `public/jogos/`, e o servidor grava em `data/jogos/`. O modo com `MODO_KIOSK=1` não tem esse problema | Encontrado na FLIP-7, que não altera código. O README explica como jogar |
+| Os jogos não abrem com `npm run start:local` ou `npm run start:integrado` num clone limpo | `npm run start:local` não abre os jogos, porque `public/jogos/` saiu na migração para o monorepo (PR #3). Use o modo quiosque para jogar e testar. O Vite procura os jogos nessa pasta, e o servidor grava em `data/jogos/` | Encontrado na FLIP-7, que não altera código. O README explica como jogar |
 | Mapa de teclas, diagnóstico e mudo global (RF-L13, RF-L21 e RF-L23) | Não implementados | Não tiveram issue própria na E4 |
 | Capa, controles e filtro no catálogo, aviso de modo offline e comentário no voto (RF-L02, RF-L03 e RF-L07) | Não implementados | O comentário ficou fora do escopo da FLIP-5. Os demais não tiveram issue própria na E4 |
 | Restante do log de sessão (RNF-L08) | Não registra início e fim de partida, sincronização e falhas de envio | A FLIP-2 deixou início, fim e falhas de sincronização fora do escopo. Os demais não tiveram issue própria na E4 |

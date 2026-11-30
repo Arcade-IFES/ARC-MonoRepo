@@ -4,7 +4,7 @@
 
 **O teste de campo no pátio não foi realizado.** Ele estava previsto para o período de 06/10 a 16/10/2026 (veja a [arquitetura, seção 8.1](planejamento/arquitetura.md#81-cronograma)).
 
-**Motivo:** pendente de confirmação pelo G3. O motivo não está registrado no repositório nem nas issues do Multica.
+**Motivo:** no dia do teste, a máquina destinada a ele não estava funcionando.
 
 Sem o teste, este relatório não apresenta dados de uso no pátio. Os três ajustes abaixo não vieram de jogadores: eles corrigem defeitos e pendências que o próprio grupo encontrou.
 
@@ -12,13 +12,17 @@ As verificações na máquina física também estão pendentes. A lista está em
 
 ## 2. Os três ajustes
 
-São as três issues da Entrega 4 com origem em RE-20. A FLIP-2 também atende à RE-21.
+Os três ajustes são a FLIP-2, a FLIP-4 e a FLIP-5:
+
+- A FLIP-2 está rotulada como RE-20 e RE-21, e a FLIP-4, como RE-20.
+- A FLIP-5 está rotulada como RE-21 (pendências anteriores). O grupo também a apresenta na RE-20, como terceiro ajuste.
+- A FLIP-6, rotulada como RE-20, faz parte do ajuste 2. Ela corrige um defeito apontado na revisão do PR da FLIP-4.
 
 | Ajuste | Origem | RF | Issue | PR | Responsável |
 | --- | --- | --- | --- | --- | --- |
 | 1. Saída do jogo e tempo limite | Defeito conhecido e pendência das entregas anteriores | RF-L10, RF-L11, RF-L22 e RF-L24 (e RNF-L08) | FLIP-2 | [#4](https://github.com/Arcade-IFES/ARC-MonoRepo/pull/4) e [#5](https://github.com/Arcade-IFES/ARC-MonoRepo/pull/5) | César Augusto |
-| 2. Foco no apelido e bloqueio de termos ofensivos | Pendência levantada na revisão da Entrega 3 | RF-L04 e RF-L26 | FLIP-4 | [#13](https://github.com/Arcade-IFES/ARC-MonoRepo/pull/13) | Maycon Silva |
-| 3. Esc na identificação salva como `ANON` | Defeito encontrado na revisão do PR #13 | RF-L04 e RF-L11 | FLIP-6 | [#19](https://github.com/Arcade-IFES/ARC-MonoRepo/pull/19) | Maycon Silva |
+| 2. Foco no apelido e bloqueio de termos ofensivos | FLIP-4: pendência registrada na revisão Spec-Kit + Caveman da Aula 12 (foco inicial ausente na identificação e filtro de termos ofensivos fora do escopo da spec 003). FLIP-6: defeito apontado na revisão do PR #13 e corrigido depois do merge | RF-L04 e RF-L26 (FLIP-4); RF-L04 e RF-L11 (FLIP-6) | FLIP-4, com a correção da FLIP-6 | [#13](https://github.com/Arcade-IFES/ARC-MonoRepo/pull/13) e [#19](https://github.com/Arcade-IFES/ARC-MonoRepo/pull/19) | Maycon Silva |
+| 3. Pular o voto com uma tecla | Diferença entre o RF-L07, que pede nota pulável com uma única tecla, e o código, que obrigava a escolher uma nota para seguir | RF-L07 | FLIP-5 | [#18](https://github.com/Arcade-IFES/ARC-MonoRepo/pull/18) | Matheus Fragoso |
 
 ### Ajuste 1: saída do jogo e tempo limite
 
@@ -34,12 +38,21 @@ São as três issues da Entrega 4 com origem em RE-20. A FLIP-2 também atende �
 - **Como verificar:** `src/pages/Identificacao/Identificacao.tsx`, `src/service/validarApelido.ts` e `server/routes/resultados.ts`. Testes em `tests/apelido-ofensivo.test.ts` e `tests/controle-identificacao.test.ts`. Na tela, digite `IDIOTA` e pressione Enter.
 - **Limite:** trocas de letras por números, como `M3RDA`, não são detectadas.
 
-### Ajuste 3: Esc na identificação salva como `ANON`
+#### Correção da FLIP-6: Esc na identificação salva como `ANON`
+
+O defeito foi apontado na revisão do PR #13 e corrigido depois do merge, no PR #19.
 
 - **Antes:** Esc na identificação descartava a pontuação e o voto, embora a tela dissesse que eles seriam salvos.
 - **Depois:** Esc salva a partida como `ANON`, com o voto, se houver, e só volta à atração depois da resposta do servidor local. Isso vale também durante `VERIFICANDO...`. Se o envio falhar, a tela avisa e mostra `VOLTAR SEM SALVAR`. Segurar a tecla não abre o catálogo.
 - **Como verificar:** `src/pages/Identificacao/controleIdentificacao.ts` e `src/pages/Atracao/controleAtracao.ts`. Testes em `tests/controle-identificacao.test.ts` e `tests/atracao.test.ts`. No quiosque, termine uma partida, vote, pressione Esc na identificação e confira a última linha de `data/partidas.jsonl`.
 - **Limite:** se a resposta se perder depois da gravação, uma nova tentativa pode duplicar a partida, porque o servidor gera um `id_partida` novo a cada envio da tela.
+
+### Ajuste 3: pular o voto com uma tecla
+
+- **Antes:** para seguir do resultado para a identificação, o jogador precisava confirmar uma nota de 1 a 5 com Enter. A nota 3 já vinha marcada, e não havia tecla para pular. O servidor recusava partidas sem nota.
+- **Depois:** um toque em Esc pula o voto e abre a identificação, sem perder a pontuação. O arquivo da partida não tem `avaliacao`, e o envio à API do G1 não tem `nota` nem `feedback`. ←/→ e Enter continuam servindo para votar. Se o Esc ficar pressionado, as repetições da tecla são ignoradas na identificação. Se uma nota for enviada, o servidor só aceita números inteiros de 1 a 5 e responde 400 para os outros valores.
+- **Como verificar:** `src/pages/Resultado/controleResultado.ts`, `src/service/resultadoPartida.ts`, `server/utils/avaliacao.ts` e `server/services/envioResultadosService.ts`. Testes em `tests/pular-voto.test.ts` e `tests/controle-identificacao.test.ts`. No quiosque, termine uma partida, pressione Esc no resultado e salve na identificação. O arquivo da partida fica em `data/fila/`, `data/enviadas/` ou `data/rejeitadas/`, conforme a resposta da API. Confira que ele não tem `avaliacao`.
+- **Limite:** a nota 3 continua marcada ao abrir a tela, então pressionar Enter sem escolher envia nota 3. Depois de 20 s sem teclas no resultado, o placar é descartado. O comentário opcional do RF-L07 não foi implementado.
 
 ## 3. Pendências
 

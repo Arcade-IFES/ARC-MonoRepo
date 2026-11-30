@@ -408,8 +408,8 @@ gantt
 #### Entrega E4 (até 30/11/2026 - código na `main`, documentação na FLIP-7)
 
 - Foco: ajustes, pendências anteriores e fechamento do projeto.
-- Ajustes (RE-20): FLIP-2, FLIP-4 e FLIP-6, com origem em defeitos e pendências internas. Detalhes no [relatório de campo](../campo.md).
-- Pendências (RE-21): FLIP-3 (inatividade, kiosk e autostart), FLIP-5 (pular o voto) e parte da FLIP-2.
+- Ajustes apresentados na RE-20: FLIP-2, FLIP-4 (com a correção da FLIP-6) e FLIP-5, com origem em defeitos e pendências internas. Detalhes no [relatório de campo](../campo.md).
+- Pendências (RE-21): FLIP-3 (inatividade, kiosk e autostart), FLIP-5 (pular o voto, rotulada como RE-21 e também apresentada na RE-20) e parte da FLIP-2.
 - Documentação (RE-22): FLIP-7.
 - Não implementados: tela de diagnóstico e exportação em JSON e CSV. Veja o [backlog, seção 10](backlog.md).
 - Verificações na estação física: pendentes ([preparação da máquina, seção 9](../ambiente-demo.md)).
