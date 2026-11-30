@@ -37,8 +37,8 @@ A estação do fliperama roda em um computador instalado no pátio do IFES. Os a
 - Operação offline por padrão (RF-L02): o quiosque inicializa, navega pelo catálogo, executa partidas e armazena resultados mesmo sem internet. A rede é usada apenas para sincronizar pacotes e descarregar placares pendentes.
 - Isolamento dos jogos (RF-L05, RNF-L06): cada jogo roda dentro de `<iframe sandbox="allow-scripts">` sem `allow-same-origin`. O código do jogo não acessa cookies, armazenamento local nem o sistema de arquivos do quiosque.
 - Tolerância a falhas elétricas (RF-L15, RNF-L04): o computador pode ser desligado puxando o cabo da tomada. Arquivos de estado usam gravação em arquivo temporário com renomeação atômica (`fs.rename`), e o registro de partidas usa formato append-only (`.jsonl`).
-- Idempotência no envio de placares (RF-L08): cada partida recebe um UUID (`id_partida`) ao terminar. Repetições de envio causadas por oscilações de rede não duplicam pontuações na API central.
-- Uso exclusivo por teclado em tela 4:3 (RF-L11, RF-L12, RF-L14): toda a navegação funciona com setas e Enter, sem mouse. A interface roda em 1024×768 com contraste suficiente para leitura a dois metros sob a luz do pátio.
+- Idempotência no envio de placares (RF-L08): cada partida recebe um UUID (`id_partida`) ao terminar. Repetições de envio da fila para a API usam o mesmo UUID e não duplicam pontuações. A exceção está antes da fila: se a resposta de `POST /resultados` se perder, um novo envio da tela gera outro `id_partida` e pode duplicar a partida ([backlog](backlog.md), seção 10).
+- Uso exclusivo por teclado em tela 4:3 (RF-L11, RF-L12, RF-L14): toda a navegação funciona com setas e Enter, sem mouse. O layout foi feito para 1024×768. A leitura a dois metros sob a luz do pátio ainda precisa ser validada na estação.
 
 ### Restrições da máquina e orçamento de recursos
 
@@ -110,7 +110,7 @@ Aplicação em React com TypeScript empacotada com Vite para rodar em tela cheia
 - Máquina de estados: a interface transita diretamente entre estados em memória sem usar rotas de URL convencionais:
   $$\text{ATRAÇÃO} \longrightarrow \text{PAINEL} \longrightarrow \text{EM\_JOGO} \longrightarrow \text{RESULTADO (VOTAÇÃO)} \longrightarrow \text{IDENTIFICAÇÃO} \longrightarrow \text{ATRAÇÃO}$$
 - Navegação por teclado (RF-L11): gerencia o foco com as setas do teclado, confirma com Enter e volta com Escape, mantendo um elemento visualmente ativo o tempo todo.
-- Resolução e contraste (RF-L14): layout ajustado para 1024×768 (proporção 4:3) com contraste alto e fontes legíveis a dois metros.
+- Resolução e contraste (RF-L14): layout ajustado para 1024×768 (proporção 4:3) com contraste alto. A leitura a dois metros ainda precisa ser validada na estação.
 - Retorno por inatividade (RF-L09): volta para a tela de atração e limpa dados transitórios após 60 segundos sem entrada no catálogo ou 20 segundos na tela de resultado. No resultado, o placar ainda não enviado é descartado. A identificação não tem tempo limite.
 - Identificação do jogador (RF-L04, RF-L26): coleta matrícula institucional de 12 dígitos e apelido de até 9 caracteres (`A-Z`, `0-9`). O sistema preenche `ANON` se o apelido ficar vazio e barra termos da lista de bloqueio. A identificação ocorre ao término da partida para não gerar atrito na entrada do jogo.
 
@@ -210,15 +210,18 @@ sequenceDiagram
                 alt SHA-256 válido
                     Worker->>Disk: Extrair ZIP em data/jogos/<id>/
                 else Hash divergente
-                    Worker->>Worker: Descartar arquivo e registrar erro em log
+                    Note over Worker,Disk: Não extrai o pacote, lança erro e interrompe a sincronização. O catálogo anterior é mantido.
                 end
             end
         end
     end
 
+    Note over Worker,Disk: Só continua se nenhum pacote falhou
     Worker->>Disk: Limpar diretórios de jogos descontinuados
     Worker->>Disk: Gravar catalogo.json atualizado (escrita atômica .tmp -> rename)
-    Worker-->>UI: Notificar atualização (ou UI atualiza em GET /jogos)
+    Note over Worker,UI: Sem notificação. A interface lê GET /jogos ao abrir o catálogo.
+    UI->>Worker: GET /jogos
+    Worker-->>UI: Catálogo salvo
 ```
 
 ### 3.2. Ciclo de vida da partida e execução isolada

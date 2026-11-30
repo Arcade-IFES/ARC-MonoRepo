@@ -113,7 +113,7 @@ Na inicialização do servidor, a cada `SYNC_INTERVAL_MS` ou ao receber `POST /s
 
 Para cada jogo aprovado que a API retorna, o servidor compara o `sha256` com o registrado em `data/catalogo.json`. Se o pacote já estiver em `data/jogos/<id>/` com o mesmo hash, o fliperama reutiliza os arquivos locais sem baixar o zip de novo. Quando o pacote é novo ou mudou de hash, o servidor baixa o `.zip` em `pacote_url`, confere o SHA-256, extrai os arquivos em `data/jogos/<id>/` e embute o `questoes.json` dentro do `index.html`, já que o iframe com `sandbox="allow-scripts"` tem origem opaca e bloqueia `fetch('questoes.json')` por CORS.
 
-Depois de processar a lista da API, o sincronizador inclui os cinco jogos de fallback definidos em `server/services/sincronizacaoService.ts` (`orbita-do-saber`, `logica-em-dungeon`, `corrida-contra-o-sino`, `estrelas-da-ciencia` e `encaixe-cientifico`), baixados do GitHub na primeira sincronização, e salva `data/catalogo.json` por escrita atômica. Se a API e a internet estiverem fora do ar, o servidor mantém o catálogo já salvo em disco.
+Depois de processar a lista da API, o sincronizador inclui os cinco jogos de fallback definidos em `server/services/sincronizacaoService.ts` (`orbita-do-saber`, `logica-em-dungeon`, `corrida-contra-o-sino`, `estrelas-da-ciencia` e `encaixe-cientifico`), baixados do GitHub na primeira sincronização, e salva `data/catalogo.json` por escrita atômica. Se a API e a internet estiverem fora do ar, o servidor mantém o catálogo já salvo em disco. Se o hash de um pacote da API divergir ou o download dele falhar, a sincronização é interrompida e o catálogo anterior continua em uso.
 
 ## Como é uma partida
 
@@ -127,7 +127,7 @@ Depois de processar a lista da API, o sincronizador inclui os cinco jogos de fal
 
 | Campo | Na tela | No servidor (`POST /resultados`) |
 | --- | --- | --- |
-| Matrícula | Opcional. Aceita só números, até 12. Se preenchida, precisa ter 12 | Vazia ou com 12 números. Com `ANON`, é descartada |
+| Matrícula | Opcional. Aceita só números, até 12. Com apelido preenchido e diferente de `ANON`, precisa ter 12 ou ficar vazia. Com apelido vazio ou `ANON`, qualquer matrícula, mesmo incompleta, é descartada sem aviso | Vazia ou com 12 números. Com `ANON`, qualquer texto é aceito e descartado |
 | Apelido | 1 a 9 caracteres de `A-Z` e `0-9`, convertidos para maiúsculas. Vazio vira `ANON` | A mesma regra. Um texto só com espaços também vira `ANON` |
 | Apelido ofensivo | Bloqueado se contiver um termo da lista. Trocas como `M3RDA` não são detectadas | Verificado de novo. Responde 400 |
 

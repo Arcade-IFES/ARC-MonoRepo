@@ -24,7 +24,7 @@ São as três issues da Entrega 4 com origem em RE-20. A FLIP-2 também atende �
 
 - **Antes:** um jogo que não carregava ou não terminava prendia o quiosque. O iframe não era limpo na saída.
 - **Depois:** Esc, com o foco fora do jogo, ou o botão `SAIR DO JOGO [ESC]` voltam ao catálogo. O fliperama fecha o jogo depois de 15 s sem carregar ou de 5 min de partida sem placar. No tempo limite, o catálogo mostra um aviso. O iframe vai para `about:blank` antes de ser removido, e cada abandono ou tempo esgotado entra no log de sessão.
-- **Como verificar:** `src/pages/Jogo/controleTempoJogo.ts`, `src/pages/Jogo/Jogo.tsx` e `server/services/logSessaoService.ts`. Testes em `tests/controle-tempo-jogo.test.ts`, `tests/aviso-timeout.test.ts` e `tests/log-sessao.test.ts`. No quiosque, abra um jogo e clique em `SAIR DO JOGO [ESC]` (ou chegue ao botão com Tab e pressione Enter). Depois, confira a nova linha em `data/logs/`.
+- **Como verificar:** `src/pages/Jogo/controleTempoJogo.ts`, `src/pages/Jogo/Jogo.tsx` e `server/services/logSessaoService.ts`. Testes em `tests/controle-tempo-jogo.test.ts`, `tests/aviso-timeout.test.ts` e `tests/log-sessao.test.ts`. No quiosque, abra um jogo e, com o foco fora dele, pressione Esc. Para testar o botão `SAIR DO JOGO [ESC]`, abra outro jogo, chegue ao botão com Tab e pressione Enter. Depois, confira a nova linha em `data/logs/`.
 - **Limite:** com o foco dentro do jogo, o Esc não chega ao fliperama. Nesse caso, a saída garantida é o tempo limite da partida.
 
 ### Ajuste 2: foco no apelido e bloqueio de termos ofensivos

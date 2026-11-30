@@ -1,6 +1,6 @@
 # Planejamento Scrum: Fliperama Local (G3)
 
-> Planejamento ágil baseado no modelo do curso `scrum-planejamento-template.md`.
+> Planejamento ágil baseado no modelo de planejamento Scrum do curso.
 
 ---
 
@@ -42,9 +42,9 @@ Situação em 29/11/2026. O responsável é quem implementou, segundo os commits
 | EPIC-02 | EPIC | Experiência do Jogador e Seleção de Jogos | Alta | — | Parcial |
 | EPIC-03 | EPIC | Execução Segura e Captura de Placar | Alta | — | Parcial |
 | EPIC-04 | EPIC | Avaliação, Fila de Resultados e Métricas | Média | — | Parcial |
-| US-01 | US | Sincronizar catálogo de jogos com a API central (download, validação sha256 e extração) | Alta | João Victor / César | Concluído (extração em `data/jogos/<id>/`, sem pasta por versão) |
+| US-01 | US | Sincronizar catálogo de jogos com a API central (download, validação sha256 e extração) | Alta | João Victor / César | Concluído, com ressalva: um pacote com problema interrompe a sincronização (seção 10). Extrai em `data/jogos/<id>/`, sem pasta por versão |
 | US-02 | US | Operar offline com jogos armazenados no cache local | Alta | João Victor / César | Parcial: joga offline; falta o aviso de modo offline |
-| US-03 | US | Reenviar placares pendentes da fila local com idempotência por id_partida | Alta | João Victor / César | Concluído (veja a pendência das rejeitadas) |
+| US-03 | US | Reenviar placares pendentes da fila local com idempotência por id_partida | Alta | João Victor / César | Parcial: o reenvio da fila à API não duplica; um novo envio da tela pode duplicar (seção 10) |
 | US-04 | US | Persistir dados em disco com escrita atômica e formato append-only | Alta | César | Implementado; corte de energia não testado na estação |
 | US-05 | US | Iniciar direto na tela de atração ao ligar o computador na tomada | Média | João Victor | Implementado no guia e no `kiosk.sh` (FLIP-3); falta validar na estação |
 | US-06 | US | Carregar configurações externas (URL da API, token de estação e intervalos) | Alta | César | Concluído |
@@ -132,6 +132,8 @@ Coletar votos dos alunos, registrar histórico de partidas em disco e gerar dado
 ---
 
 ### Detalhamento das Histórias de Usuário e Critérios de Aceitação
+
+> Os critérios abaixo são os **planejados**. Alguns citam nomes que não existem no código, como a pasta `jogos/<jogo-id>/<versao>/` e o arquivo `teclas.json`. O status atual está na tabela geral desta seção, as pastas reais estão na [arquitetura](arquitetura.md), seção 2.3, e as pendências, na seção 10.
 
 #### EPIC-01: Sincronização e Operação Autônoma Offline
 
@@ -448,9 +450,9 @@ Sincronizar jogos com a API de Gestão (G1), executar pacotes locais em cache, c
 
 | EPC | US | Task | Responsável planejado | Status |
 | --- | --- | --- | --- | --- |
-| EPIC-01 | US-01 | Consumir `GET /api/jogos`, download condicional e checagem sha256 | João Victor | Concluído (extração em `data/jogos/<id>/`, sem pasta por versão) |
+| EPIC-01 | US-01 | Consumir `GET /api/jogos`, download condicional e checagem sha256 | João Victor | Concluído, com ressalva: um pacote com problema interrompe a sincronização (seção 10). Extrai em `data/jogos/<id>/`, sem pasta por versão |
 | EPIC-01 | US-02 | Rodar jogos do cache em disco mesmo sem conexão ativa | César | Parcial: joga offline; falta o aviso de modo offline |
-| EPIC-01 | US-03 | Criar fila de reenvio em disco com espera crescente e idempotência por `id_partida` | João Victor | Concluído (veja a pendência das rejeitadas) |
+| EPIC-01 | US-03 | Criar fila de reenvio em disco com espera crescente e idempotência por `id_partida` | João Victor | Parcial: o reenvio da fila à API não duplica; um novo envio da tela pode duplicar (seção 10) |
 | EPIC-01 | US-04 | Criar módulo de persistência com escrita atômica e append-only em `partidas.jsonl` | César | Implementado; corte de energia não testado na estação |
 | EPIC-01 | US-06 | Implementar leitura de configuração externa (URL, token de estação) | Maycon | Concluído |
 | EPIC-02 | US-07 | Desenvolver painel de seleção em React com grade alimentada pelo `catalogo.json` | Matheus | Parcial: faltam capa, controles e filtro |
@@ -496,7 +498,7 @@ Configurar modo kiosk restrito, implementar coleta de votos de 1 a 5, timeouts d
 | EPIC-03 | US-20 | Implementar timeouts de jogo (15 s para carga, 5 min para partida) com log | César | Concluído (FLIP-2) |
 | EPIC-03 | US-21 | Implementar atalho de mudo global retendo estado e emitindo `ARCADE_MUDO` | Maycon | Não implementado |
 | EPIC-04 | US-22 | Implementar tela de voto (1 a 5 estrelas) com tecla para pular e envio à API | Matheus | Parcial: nota e pular com Esc (FLIP-5); falta o comentário |
-| EPIC-04 | US-23 | Estruturar gravação em `partidas.jsonl` e log de eventos de sessão | César | Concluído |
+| EPIC-04 | US-23 | Estruturar gravação em `partidas.jsonl` e log de eventos de sessão | César | Parcial: histórico concluído; o log só registra abandono e tempo esgotado (RNF-L08, seção 10) |
 | EPIC-04 | — | Conduzir teste de campo no pátio (≥ 10 jogadores, ≥ 15 partidas concluídas) | Toda a equipe | Não realizado ([relatório](../campo.md)) |
 
 ### Critérios de Conclusão
@@ -582,7 +584,9 @@ Construir tela de diagnóstico, exportar dados da sessão, implementar os três 
 | Pendência | Situação | Por que ficou fora |
 | --- | --- | --- |
 | Reprocessar placares rejeitados com 404 ([ex-#24](https://github.com/Arcade-IFES/Fliperama-/issues/24), US-03) | Os arquivos ficam em `data/rejeitadas/`, e nada os devolve à fila | Linha de corte da E4: domingo às 18h |
-| `T011` da antiga spec 003 | Os limites de matrícula e apelido estão no [README](https://github.com/Arcade-IFES/ARC-MonoRepo/blob/main/fliperama-local/README.md). Não há registro de que o roteiro do `quickstart.md` tenha sido conferido | O README entrou na FLIP-7. O roteiro exige conferência manual |
+| `T011` da antiga spec 003 | Os limites de matrícula e apelido estão no [README](https://github.com/Arcade-IFES/ARC-MonoRepo/blob/main/fliperama-local/README.md). Não há registro de que o roteiro do [quickstart da spec 003](https://github.com/nribjoaovictor/Fliperama-/blob/844702b/specs/003-registro-anonimo/quickstart.md), no repositório anterior, tenha sido conferido | O README entrou na FLIP-7. O roteiro exige conferência manual |
+| Um novo envio da tela pode duplicar a partida (RF-L08, US-03) | Se a resposta de `POST /resultados` se perder depois da gravação, tentar de novo na tela cria outra partida, com outro `id_partida`. A API não reconhece a duplicata. O reenvio da fila à API mantém o mesmo `id_partida` e não tem esse problema | Já existia antes da FLIP-6 e ficou fora do PR #19 |
+| Um pacote com problema interrompe a sincronização (RF-L01, US-01) | Se o hash divergir ou o download de um pacote da API falhar, o servidor não extrai esse pacote, interrompe a sincronização e não grava o novo catálogo. O catálogo anterior continua em uso | Identificado na revisão da FLIP-7, que não altera código |
 | Identificação sem tempo limite de inatividade (RF-L09) | A tela espera até o jogador salvar ou sair | A FLIP-3 deixou essa tela fora do escopo |
 | Os 20 s no resultado descartam o placar | O fliperama volta à atração sem salvar como `ANON` | A FLIP-3 pedia o retorno com limpeza dos dados da sessão e não previa salvar o placar |
 | Bloqueio de atalhos (RF-L12) | A página só cobre `Ctrl+W` e `F11`, quando recebe a tecla. O bloqueio efetivo depende do xbindkeys em X11. Outras variantes não são capturadas | A FLIP-3 dividiu a proteção entre a página e a sessão gráfica. Falta testar na estação |
